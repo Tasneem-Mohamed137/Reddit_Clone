@@ -22,6 +22,7 @@ const Badge = ({ count }) =>
 
 function UserMenu({ user }) {
   const { logout } = useAuth();
+  const { wsConnected } = useChat();
   const { theme, toggleTheme } = useTheme();
   const toast = useToast();
   const ref = useRef(null);
@@ -37,12 +38,12 @@ function UserMenu({ user }) {
   return (
     <div ref={ref} className="relative">
       <button onClick={() => setOpen((o) => !o)} className="rounded-full p-1 hover:bg-hover" aria-label="User menu">
-        <Avatar name={user.username} src={user.avatarUrl} size={32} online />
+        <Avatar name={user.username} src={user.avatarUrl} size={32} online={wsConnected} />
       </button>
       {open && (
         <div className="absolute right-0 top-12 z-50 w-60 overflow-hidden rounded-2xl border border-line bg-card py-2 shadow-xl">
           <Link to={`/user/${user.username}`} onClick={() => setOpen(false)} className={menuItem}>
-            <Avatar name={user.username} src={user.avatarUrl} size={32} online />
+            <Avatar name={user.username} src={user.avatarUrl} size={32} online={wsConnected} />
             <span>
               <span className="block font-medium">View Profile</span>
               <span className="block text-xs text-muted">u/{user.username}</span>

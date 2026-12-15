@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { api } from '../api/client';
 import RequireAuth from '../components/auth/RequireAuth';
@@ -14,6 +14,7 @@ const TABS = [
 ];
 
 function PeopleView() {
+  const queryClient = useQueryClient();
   const [tab, setTab] = useState('suggestions');
   const [text, setText] = useState('');
   const q = useDebounce(text.trim().replace(/^u\//i, ''), 300);
@@ -23,6 +24,11 @@ function PeopleView() {
     queryKey: ['search', 'users', q, 'people'],
     queryFn: async () => (await api.get('/search', { params: { q, type: 'users', limit: 30 } })).data.items,
     enabled: q.length > 0,
+  });
+
+  const dismiss = useMutation({
+    mutationFn: (username) => api.post(`/users/${username}/dismiss-suggestion`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['social', 'suggestions'] }),
   });
 
   const active = TABS.find((t) => t.id === tab);
@@ -50,7 +56,11 @@ function PeopleView() {
         {query.isLoading && <div className="skeleton h-16" />}
         {query.data?.length === 0 && <p className="py-12 text-center text-muted">{q ? 'No people found.' : active.empty}</p>}
         {query.data?.map((person) => (
-          <PersonRow key={person.id} person={person} />
+          <PersonRow
+            key={person.id}
+            person={person}
+            onDismiss={!q && tab === 'suggestions' ? (username) => dismiss.mutate(username) : null}
+          />
         ))}
       </div>
     </>

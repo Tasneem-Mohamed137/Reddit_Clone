@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { ArrowBigDown, ArrowBigUp, MessageSquare, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCommentVote } from '../../hooks/useCommentVote';
@@ -18,7 +18,16 @@ export default function CommentNode({ comment, depth, actions, canModerate }) {
   const { user } = useAuth();
   const requireAuth = useRequireAuth();
   const vote = useCommentVote();
+  const { hash } = useLocation();
+  const nodeRef = useRef(null);
+  const isTarget = hash === `#comment-${comment.id}`;
   const [collapsed, setCollapsed] = useState(false);
+
+  useEffect(() => {
+    if (isTarget && nodeRef.current) {
+      nodeRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [isTarget]);
   const [replying, setReplying] = useState(false);
   const [editing, setEditing] = useState(false);
   const [showDeep, setShowDeep] = useState(false);
@@ -47,7 +56,11 @@ export default function CommentNode({ comment, depth, actions, canModerate }) {
   };
 
   return (
-    <div className="flex gap-2">
+    <div
+      id={`comment-${comment.id}`}
+      ref={nodeRef}
+      className={`flex gap-2 rounded-xl transition-colors ${isTarget ? 'bg-brand/10 p-1.5 ring-1 ring-brand/40' : ''}`}
+    >
       <div className="flex w-8 shrink-0 flex-col items-center">
         {author ? <Avatar name={author.username} src={author.avatarUrl} size={28} /> : <div className="h-7 w-7 rounded-full bg-input" />}
         <button onClick={() => setCollapsed(true)} className="group mt-1 flex w-4 flex-1 justify-center" aria-label="Collapse thread">

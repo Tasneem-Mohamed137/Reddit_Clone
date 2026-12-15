@@ -110,7 +110,7 @@
           "name": "POST /auth/logout",
           "request": {
             "method": "POST",
-            "description": "Clear the auth cookie",
+            "description": "Clear the auth and refresh cookies",
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/auth/logout",
@@ -120,6 +120,46 @@
               "path": [
                 "auth",
                 "logout"
+              ],
+              "variable": [],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "POST /auth/logout-all",
+          "request": {
+            "method": "POST",
+            "description": "Invalidate all active sessions and cookies across devices",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout-all",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "logout-all"
+              ],
+              "variable": [],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "POST /auth/refresh",
+          "request": {
+            "method": "POST",
+            "description": "Rotate refresh token and issue a fresh access cookie",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "refresh"
               ],
               "variable": [],
               "query": []
@@ -169,6 +209,333 @@
                   "disabled": true
                 }
               ]
+            }
+          }
+        },
+        {
+          "name": "GET /auth/verify-email",
+          "request": {
+            "method": "GET",
+            "description": "Verify email with token query param",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/verify-email",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "verify-email"
+              ],
+              "variable": [],
+              "query": [
+                {
+                  "key": "token",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /auth/verify-email",
+          "request": {
+            "method": "POST",
+            "description": "Verify email with token in body",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/verify-email",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "verify-email"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"hex-token\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /auth/resend-verification",
+          "request": {
+            "method": "POST",
+            "description": "Resend email verification link",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/resend-verification",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "resend-verification"
+              ],
+              "variable": [],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "POST /auth/change-password",
+          "request": {
+            "method": "POST",
+            "description": "Change password and rotate all sessions",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/change-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "change-password"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"Password123!\",\n  \"newPassword\": \"NewPassword123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /auth/forgot-password",
+          "request": {
+            "method": "POST",
+            "description": "Send a password reset link if the email exists",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/forgot-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "forgot-password"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"tasneem@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /auth/reset-password",
+          "request": {
+            "method": "POST",
+            "description": "Reset password using a reset token",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/reset-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "reset-password"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"hex-token\",\n  \"newPassword\": \"NewPassword123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET /auth/sessions",
+          "request": {
+            "method": "GET",
+            "description": "List active refresh-token sessions for the current user",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/sessions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "sessions"
+              ],
+              "variable": [],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "DELETE /auth/sessions/{id}",
+          "request": {
+            "method": "DELETE",
+            "description": "Revoke a specific session",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/sessions/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "sessions",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "<id>"
+                }
+              ],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "GET /auth/security-events",
+          "request": {
+            "method": "GET",
+            "description": "Recent security activity for the current user",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/security-events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "security-events"
+              ],
+              "variable": [],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "GET /auth/admin/security-logs",
+          "request": {
+            "method": "GET",
+            "description": "Platform-wide security audit logs (admin only)",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/admin/security-logs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "admin",
+                "security-logs"
+              ],
+              "variable": [],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "GET /auth/oauth/google/url",
+          "request": {
+            "method": "GET",
+            "description": "Get Google OAuth authorization redirect URL with signed state",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/oauth/google/url",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "oauth",
+                "google",
+                "url"
+              ],
+              "variable": [],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "POST /auth/oauth/google/callback",
+          "request": {
+            "method": "POST",
+            "description": "Exchange Google OAuth code, verify user identity, and issue session cookies",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/oauth/google/callback",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "oauth",
+                "google",
+                "callback"
+              ],
+              "variable": [],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"google-auth-code\",\n  \"state\": \"signed-state-jwt\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         }
@@ -693,6 +1060,186 @@
       ]
     },
     {
+      "name": "Moderation",
+      "item": [
+        {
+          "name": "GET /communities/{name}/bans",
+          "request": {
+            "method": "GET",
+            "description": "List banned users in a community (moderators only)",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/communities/:name/bans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "communities",
+                ":name",
+                "bans"
+              ],
+              "variable": [
+                {
+                  "key": "name",
+                  "value": "<name>"
+                }
+              ],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "POST /communities/{name}/bans",
+          "request": {
+            "method": "POST",
+            "description": "Ban a user from a community (moderators only)",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/communities/:name/bans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "communities",
+                ":name",
+                "bans"
+              ],
+              "variable": [
+                {
+                  "key": "name",
+                  "value": "<name>"
+                }
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"spammer\",\n  \"reason\": \"Spamming links\",\n  \"days\": 7\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE /communities/{name}/bans/{username}",
+          "request": {
+            "method": "DELETE",
+            "description": "Unban a user from a community (moderators only)",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/communities/:name/bans/:username",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "communities",
+                ":name",
+                "bans",
+                ":username"
+              ],
+              "variable": [
+                {
+                  "key": "name",
+                  "value": "<name>"
+                },
+                {
+                  "key": "username",
+                  "value": "<username>"
+                }
+              ],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "PUT /posts/{id}/pin",
+          "request": {
+            "method": "PUT",
+            "description": "Pin a post to the top of its community (moderators, max 2)",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posts/:id/pin",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                ":id",
+                "pin"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "<id>"
+                }
+              ],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "DELETE /posts/{id}/pin",
+          "request": {
+            "method": "DELETE",
+            "description": "Unpin a post (moderators)",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posts/:id/pin",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "posts",
+                ":id",
+                "pin"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "<id>"
+                }
+              ],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "GET /communities/{name}/reports",
+          "request": {
+            "method": "GET",
+            "description": "Moderator queue: reported posts of the community",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/communities/:name/reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "communities",
+                ":name",
+                "reports"
+              ],
+              "variable": [
+                {
+                  "key": "name",
+                  "value": "<name>"
+                }
+              ],
+              "query": []
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "Feed",
       "item": [
         {
@@ -1181,6 +1728,79 @@
           }
         },
         {
+          "name": "GET /users/me/blocked",
+          "request": {
+            "method": "GET",
+            "description": "Users I have blocked",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/me/blocked",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "blocked"
+              ],
+              "variable": [],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "GET /users/{username}/followers",
+          "request": {
+            "method": "GET",
+            "description": "Public followers list of a user",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/:username/followers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                ":username",
+                "followers"
+              ],
+              "variable": [
+                {
+                  "key": "username",
+                  "value": "<username>"
+                }
+              ],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "GET /users/{username}/following",
+          "request": {
+            "method": "GET",
+            "description": "Public following list of a user",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/:username/following",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                ":username",
+                "following"
+              ],
+              "variable": [
+                {
+                  "key": "username",
+                  "value": "<username>"
+                }
+              ],
+              "query": []
+            }
+          }
+        },
+        {
           "name": "POST /users/{username}/follow",
           "request": {
             "method": "POST",
@@ -1231,6 +1851,84 @@
               "query": []
             }
           }
+        },
+        {
+          "name": "POST /users/{username}/block",
+          "request": {
+            "method": "POST",
+            "description": "Block a user and remove follow edges",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/:username/block",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                ":username",
+                "block"
+              ],
+              "variable": [
+                {
+                  "key": "username",
+                  "value": "<username>"
+                }
+              ],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "DELETE /users/{username}/block",
+          "request": {
+            "method": "DELETE",
+            "description": "Unblock a user",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/:username/block",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                ":username",
+                "block"
+              ],
+              "variable": [
+                {
+                  "key": "username",
+                  "value": "<username>"
+                }
+              ],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "POST /users/{username}/dismiss-suggestion",
+          "request": {
+            "method": "POST",
+            "description": "Dismiss a person from suggestions",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/:username/dismiss-suggestion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                ":username",
+                "dismiss-suggestion"
+              ],
+              "variable": [
+                {
+                  "key": "username",
+                  "value": "<username>"
+                }
+              ],
+              "query": []
+            }
+          }
         }
       ]
     },
@@ -1241,7 +1939,7 @@
           "name": "GET /chats",
           "request": {
             "method": "GET",
-            "description": "My chat threads with last message and unread count",
+            "description": "My chat threads with last message, unread count, and readAt",
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/chats",
@@ -1260,7 +1958,7 @@
           "name": "POST /chats",
           "request": {
             "method": "POST",
-            "description": "Open (or create) a chat with 1-8 usernames. Several usernames make a group chat.",
+            "description": "Open (or create) a chat with 1-7 usernames. Several usernames make a group chat.",
             "header": [
               {
                 "key": "Content-Type",
@@ -1280,12 +1978,137 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"usernames\": [\n    \"omar_dev\"\n  ]\n}",
+              "raw": "{\n  \"usernames\": [\n    \"omar_dev\"\n  ],\n  \"name\": \"Optional group name\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
+            }
+          }
+        },
+        {
+          "name": "POST /chats/ai",
+          "request": {
+            "method": "POST",
+            "description": "Open (or create) 1:1 chat with the Snoo AI Agent (tool-calling chatbot)",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/chats/ai",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chats",
+                "ai"
+              ],
+              "variable": [],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "PATCH /chats/{id}",
+          "request": {
+            "method": "PATCH",
+            "description": "Rename a group chat",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/chats/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chats",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "<id>"
+                }
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"New Group Title\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /chats/{id}/members",
+          "request": {
+            "method": "POST",
+            "description": "Add members to a group chat",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/chats/:id/members",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chats",
+                ":id",
+                "members"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "<id>"
+                }
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usernames\": [\n    \"salma\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE /chats/{id}/membership",
+          "request": {
+            "method": "DELETE",
+            "description": "Leave a group chat",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/chats/:id/membership",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chats",
+                ":id",
+                "membership"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "<id>"
+                }
+              ],
+              "query": []
             }
           }
         },
@@ -1330,7 +2153,7 @@
           "name": "POST /chats/{id}/messages",
           "request": {
             "method": "POST",
-            "description": "Send a message. Pushed live to all members over WebSocket (ws://host/ws, same auth cookie).",
+            "description": "Send a text or media message. Pushed live over WebSocket (ws://host/ws).",
             "header": [
               {
                 "key": "Content-Type",
@@ -1357,7 +2180,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"body\": \"Hello!\"\n}",
+              "raw": "{\n  \"body\": \"Hello!\",\n  \"mediaUrls\": []\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1367,10 +2190,86 @@
           }
         },
         {
+          "name": "PATCH /chats/{id}/messages/{msgId}",
+          "request": {
+            "method": "PATCH",
+            "description": "Edit your own chat message",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/chats/:id/messages/:msgId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chats",
+                ":id",
+                "messages",
+                ":msgId"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "<id>"
+                },
+                {
+                  "key": "msgId",
+                  "value": "<msgId>"
+                }
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"Edited message\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DELETE /chats/{id}/messages/{msgId}",
+          "request": {
+            "method": "DELETE",
+            "description": "Soft-delete your own chat message",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/chats/:id/messages/:msgId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chats",
+                ":id",
+                "messages",
+                ":msgId"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "<id>"
+                },
+                {
+                  "key": "msgId",
+                  "value": "<msgId>"
+                }
+              ],
+              "query": []
+            }
+          }
+        },
+        {
           "name": "POST /chats/{id}/read",
           "request": {
             "method": "POST",
-            "description": "Mark the chat as read for me",
+            "description": "Mark the chat as read for me and emit chat.read over WebSocket",
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/chats/:id/read",
@@ -1401,7 +2300,7 @@
           "name": "GET /notifications",
           "request": {
             "method": "GET",
-            "description": "My notifications (comments on my posts, replies to my comments, new followers), newest first",
+            "description": "My notifications with cursor pagination and category filtering, newest first",
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/notifications",
@@ -1412,7 +2311,23 @@
                 "notifications"
               ],
               "variable": [],
-              "query": []
+              "query": [
+                {
+                  "key": "before",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "filter",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
             }
           }
         },
@@ -1452,6 +2367,57 @@
                 "read-all"
               ],
               "variable": [],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "POST /notifications/{id}/read",
+          "request": {
+            "method": "POST",
+            "description": "Mark one notification as read",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications/:id/read",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications",
+                ":id",
+                "read"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "<id>"
+                }
+              ],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "DELETE /notifications/{id}",
+          "request": {
+            "method": "DELETE",
+            "description": "Delete one notification",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "<id>"
+                }
+              ],
               "query": []
             }
           }
@@ -1644,89 +2610,6 @@
                   "disabled": true
                 }
               ]
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "Moderation",
-      "item": [
-        {
-          "name": "PUT /posts/{id}/pin",
-          "request": {
-            "method": "PUT",
-            "description": "Pin a post to the top of its community (moderators, max 2)",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/posts/:id/pin",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "posts",
-                ":id",
-                "pin"
-              ],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": "<id>"
-                }
-              ],
-              "query": []
-            }
-          }
-        },
-        {
-          "name": "DELETE /posts/{id}/pin",
-          "request": {
-            "method": "DELETE",
-            "description": "Unpin a post (moderators)",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/posts/:id/pin",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "posts",
-                ":id",
-                "pin"
-              ],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": "<id>"
-                }
-              ],
-              "query": []
-            }
-          }
-        },
-        {
-          "name": "GET /communities/{name}/reports",
-          "request": {
-            "method": "GET",
-            "description": "Moderator queue: reported posts of the community",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/communities/:name/reports",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "communities",
-                ":name",
-                "reports"
-              ],
-              "variable": [
-                {
-                  "key": "name",
-                  "value": "<name>"
-                }
-              ],
-              "query": []
             }
           }
         }

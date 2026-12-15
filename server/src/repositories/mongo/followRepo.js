@@ -49,4 +49,14 @@ export const followRepo = {
     const rows = await Follow.find({ followerId: { $in: userIds } }, { _id: 0, followerId: 1, followeeId: 1 }).lean();
     return rows;
   },
+
+  // MongoDB aggregation: { [followeeId]: count of mutual follows } excluding `excludeIds`.
+  async countMutualFollows(followingIds, excludeIds = []) {
+    if (followingIds.length === 0) return {};
+    const rows = await Follow.aggregate([
+      { $match: { followerId: { $in: followingIds }, followeeId: { $nin: excludeIds } } },
+      { $group: { _id: '$followeeId', count: { $sum: 1 } } },
+    ]);
+    return Object.fromEntries(rows.map((r) => [r._id, r.count]));
+  },
 };

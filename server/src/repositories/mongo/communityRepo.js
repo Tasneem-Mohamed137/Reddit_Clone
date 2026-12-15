@@ -1,6 +1,6 @@
 import { AppError } from '../../utils/AppError.js';
 import { isDuplicateKey, withTransaction } from './connection.js';
-import { CASE_INSENSITIVE, Community, CommunityMember } from './models.js';
+import { CASE_INSENSITIVE, Community, CommunityBan, CommunityMember } from './models.js';
 import { escapeRegex, toRecord, toRecords } from './record.js';
 
 const EDITABLE_FIELDS = ['description', 'iconUrl', 'bannerUrl', 'rules'];
@@ -79,9 +79,48 @@ export const communityRepo = {
     return toRecords(await CommunityMember.find({ communityId: { $in: communityIds } }).lean());
   },
 
+  // MongoDB aggregation: { [userId]: count of shared communities } excluding `excludeIds`.
+  async countSharedCommunities(communityIds, excludeIds = []) {
+    if (communityIds.length === 0) return {};
+    const rows = await CommunityMember.aggregate([
+      { $match: { communityId: { $in: communityIds }, userId: { $nin: excludeIds } } },
+      { $group: { _id: '$userId', count: { $sum: 1 } } },
+    ]);
+    return Object.fromEntries(rows.map((r) => [r._id, r.count]));
+  },
+
   // Two queries instead of a $lookup: first the ids from the join collection, then the communities.
   async listJoinedBy(userId) {
     const ids = await CommunityMember.find({ userId }).distinct('communityId');
     return toRecords(await Community.find({ _id: { $in: ids } }).lean());
+  },
+
+  async banUser({ communityId, userId, bannedBy, reason = '', expiresAt = null }) {
+    return toRecord(
+      await CommunityBan.findOneAndUpdate(
+        { communityId, userId },
+        { $set: { bannedBy, reason, expiresAt } },
+        { upsert: true, new: true },
+      ).lean(),
+    );
+  },
+
+  async unbanUser(communityId, userId) {
+    const res = await CommunityBan.deleteOne({ communityId, userId });
+    return res.deletedCount > 0;
+  },
+
+  async isBanned(communityId, userId) {
+    const ban = await CommunityBan.findOne({ communityId, userId }).lean();
+    if (!ban) return false;
+    if (ban.expiresAt && ban.expiresAt <= new Date()) {
+      await CommunityBan.deleteOne({ _id: ban._id });
+      return false;
+    }
+    return true;
+  },
+
+  async listBans(communityId) {
+    return toRecords(await CommunityBan.find({ communityId }).sort({ createdAt: -1 }).lean());
   },
 };

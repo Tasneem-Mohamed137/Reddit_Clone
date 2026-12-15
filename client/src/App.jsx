@@ -5,6 +5,7 @@ import AppLayout from './components/layout/AppLayout';
 import CommunityPage from './pages/CommunityPage';
 import CreateCommunityPage from './pages/CreateCommunityPage';
 import EditCommunityPage from './pages/EditCommunityPage';
+import GoogleOAuthCallbackPage from './pages/GoogleOAuthCallbackPage';
 import HomePage from './pages/HomePage';
 import NotFoundPage from './pages/NotFoundPage';
 import NotificationsPage from './pages/NotificationsPage';
@@ -12,9 +13,11 @@ import PeoplePage from './pages/PeoplePage';
 import PopularPage from './pages/PopularPage';
 import PostPage from './pages/PostPage';
 import ProfilePage from './pages/ProfilePage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
 import SearchPage from './pages/SearchPage';
 import SettingsPage from './pages/SettingsPage';
 import SubmitPage from './pages/SubmitPage';
+import VerifyEmailPage from './pages/VerifyEmailPage';
 
 export default function App() {
   return (
@@ -33,6 +36,9 @@ export default function App() {
           <Route path="communities/create" element={<CreateCommunityPage />} />
           <Route path="search" element={<SearchPage />} />
           <Route path="settings/profile" element={<SettingsPage />} />
+          <Route path="verify-email" element={<VerifyEmailPage />} />
+          <Route path="reset-password" element={<ResetPasswordPage />} />
+          <Route path="oauth/google" element={<GoogleOAuthCallbackPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>

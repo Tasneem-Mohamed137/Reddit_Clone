@@ -29,10 +29,23 @@ const userSchema = new Schema(
     email: { type: String, required: true, trim: true },
     username: { type: String, required: true, trim: true },
     passwordHash: { type: String, required: true },
+    passwordSalt: { type: String, default: null },
+    passwordHistory: { type: [String], default: [] },
+    role: { type: String, enum: ['user', 'admin'], default: 'user' },
+    isBot: { type: Boolean, default: false },
     displayName: { type: String, required: true },
     bio: { type: String, default: '' },
     avatarUrl: { type: String, default: null },
     karma: { type: Number, default: 0 },
+    emailVerified: { type: Boolean, default: false },
+    verificationTokenHash: { type: String, default: null },
+    verificationTokenExpiresAt: { type: Date, default: null },
+    resetTokenHash: { type: String, default: null },
+    resetTokenExpiresAt: { type: Date, default: null },
+    tokenVersion: { type: Number, default: 0 },
+    failedLoginAttempts: { type: Number, default: 0 },
+    lockUntil: { type: Date, default: null },
+    oauthProviders: { type: [{ provider: String, providerId: String }], default: [] },
     createdAt: { type: Date, default: Date.now },
   },
   options,
@@ -186,6 +199,7 @@ const chatSchema = new Schema(
     // Sorted member ids joined with ",". Unique, so the same group of people always shares ONE chat,
     // even if two "open chat" requests race. Also makes "find chat by exact member set" one lookup.
     memberKey: { type: String, required: true },
+    name: { type: String, default: null },
     members: { type: [chatMemberSchema], validate: (v) => v.length >= 2 },
     creatorId: ref('User'),
     createdAt: { type: Date, default: Date.now },
@@ -202,7 +216,10 @@ const messageSchema = new Schema(
     _id: id,
     chatId: ref('Chat'),
     senderId: ref('User'),
-    body: { type: String, required: true },
+    body: { type: String, default: '' },
+    mediaUrls: { type: [String], default: [] },
+    editedAt: { type: Date, default: null },
+    deleted: { type: Boolean, default: false },
     createdAt: { type: Date, default: Date.now },
   },
   options,
@@ -219,6 +236,7 @@ const notificationSchema = new Schema(
     actorId: ref('User'), // who caused it
     postId: ref('Post', false),
     commentId: ref('Comment', false),
+    meta: { type: Schema.Types.Mixed, default: null },
     createdAt: { type: Date, default: Date.now },
     readAt: { type: Date, default: null },
   },
@@ -242,6 +260,92 @@ export const Save = model('Save', userPostSchema(), 'saves');
 export const Hide = model('Hide', userPostSchema(), 'hides');
 export const Report = model('Report', userPostSchema({ reason: { type: String, default: '' } }), 'reports');
 
+/* ------------------------------------------- BLOCKS & DISMISSED SUGGESTIONS */
+const blockSchema = new Schema(
+  {
+    _id: id,
+    blockerId: ref('User'),
+    blockedId: ref('User'),
+    createdAt: { type: Date, default: Date.now },
+  },
+  options,
+);
+blockSchema.index({ blockerId: 1, blockedId: 1 }, { unique: true });
+blockSchema.index({ blockedId: 1 });
+export const Block = model('Block', blockSchema, 'blocks');
+
+const dismissedSuggestionSchema = new Schema(
+  {
+    _id: id,
+    userId: ref('User'),
+    dismissedUserId: ref('User'),
+    createdAt: { type: Date, default: Date.now },
+  },
+  options,
+);
+dismissedSuggestionSchema.index({ userId: 1, dismissedUserId: 1 }, { unique: true });
+export const DismissedSuggestion = model('DismissedSuggestion', dismissedSuggestionSchema, 'dismissed_suggestions');
+
+/* ------------------------------------------- REFRESH TOKENS / SESSIONS & BANS */
+const refreshTokenSchema = new Schema(
+  {
+    _id: id,
+    userId: ref('User'),
+    familyId: { type: String, default: newId },
+    tokenHash: { type: String, required: true },
+    userAgent: { type: String, default: 'unknown' },
+    browser: { type: String, default: 'Unknown' },
+    os: { type: String, default: 'Unknown' },
+    device: { type: String, default: 'Desktop' },
+    ip: { type: String, default: 'unknown' },
+    expiresAt: { type: Date, required: true },
+    revokedAt: { type: Date, default: null },
+    lastUsedAt: { type: Date, default: Date.now },
+    lastRefreshAt: { type: Date, default: null },
+    createdAt: { type: Date, default: Date.now },
+  },
+  options,
+);
+refreshTokenSchema.index({ userId: 1, revokedAt: 1 });
+refreshTokenSchema.index({ familyId: 1 });
+refreshTokenSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+export const RefreshToken = model('RefreshToken', refreshTokenSchema, 'refresh_tokens');
+
+const securityLogSchema = new Schema(
+  {
+    _id: id,
+    event: { type: String, required: true },
+    userId: ref('User', false),
+    ip: { type: String, default: 'unknown' },
+    userAgent: { type: String, default: 'unknown' },
+    resourceId: { type: String, default: null },
+    success: { type: Boolean, default: true },
+    suspicious: { type: Boolean, default: false },
+    meta: { type: Schema.Types.Mixed, default: null },
+    createdAt: { type: Date, default: Date.now },
+  },
+  options,
+);
+securityLogSchema.index({ userId: 1, createdAt: -1 });
+securityLogSchema.index({ event: 1, createdAt: -1 });
+securityLogSchema.index({ createdAt: 1 }, { expireAfterSeconds: 90 * 24 * 60 * 60 }); // 90-day retention
+export const SecurityLog = model('SecurityLog', securityLogSchema, 'security_logs');
+
+const communityBanSchema = new Schema(
+  {
+    _id: id,
+    communityId: ref('Community'),
+    userId: ref('User'),
+    bannedBy: ref('User'),
+    reason: { type: String, default: '' },
+    expiresAt: { type: Date, default: null },
+    createdAt: { type: Date, default: Date.now },
+  },
+  options,
+);
+communityBanSchema.index({ communityId: 1, userId: 1 }, { unique: true });
+export const CommunityBan = model('CommunityBan', communityBanSchema, 'community_bans');
+
 export const allModels = [
-  User, Community, CommunityMember, Post, Comment, Vote, CommentVote, Follow, Chat, Message, Notification, Save, Hide, Report,
+  User, Community, CommunityMember, Post, Comment, Vote, CommentVote, Follow, Chat, Message, Notification, Save, Hide, Report, Block, DismissedSuggestion, RefreshToken, CommunityBan, SecurityLog,
 ];

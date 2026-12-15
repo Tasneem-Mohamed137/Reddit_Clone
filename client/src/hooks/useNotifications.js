@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
@@ -12,11 +12,18 @@ export const useUnreadNotifications = () => {
   });
 };
 
-export const useNotifications = () => {
+export const useNotifications = (filter = 'all') => {
   const { user } = useAuth();
-  return useQuery({
-    queryKey: ['notifications', 'list'],
-    queryFn: async () => (await api.get('/notifications')).data, // { items, unreadCount }
+  return useInfiniteQuery({
+    queryKey: ['notifications', 'list', filter],
+    initialPageParam: null,
+    queryFn: async ({ pageParam }) =>
+      (
+        await api.get('/notifications', {
+          params: { filter, before: pageParam ?? undefined, limit: 20 },
+        })
+      ).data,
+    getNextPageParam: (last) => last.nextBefore ?? undefined,
     enabled: Boolean(user),
   });
 };

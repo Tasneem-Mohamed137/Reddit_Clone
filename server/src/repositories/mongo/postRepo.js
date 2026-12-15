@@ -105,7 +105,7 @@ export const postRepo = {
     );
   },
 
-  async list({ communityIds, orAuthorIds, authorId, ids, excludeIds, sort = 'hot', range = 'all', cursor, limit = 10 }) {
+  async list({ communityIds, orAuthorIds, authorId, ids, excludeIds, excludeAuthorIds, sort = 'hot', range = 'all', cursor, limit = 10 }) {
     const field = SORT_FIELDS[sort] ?? SORT_FIELDS.hot;
     const and = [];
 
@@ -116,6 +116,7 @@ export const postRepo = {
     if (authorId) and.push({ authorId });
     if (ids) and.push({ _id: { $in: ids } });
     if (excludeIds?.length) and.push({ _id: { $nin: excludeIds } });
+    if (excludeAuthorIds?.length) and.push({ authorId: { $nin: excludeAuthorIds } });
     if (sort === 'top' && range !== 'all' && RANGE_MS[range]) {
       and.push({ createdAt: { $gte: new Date(Date.now() - RANGE_MS[range]) } });
     }

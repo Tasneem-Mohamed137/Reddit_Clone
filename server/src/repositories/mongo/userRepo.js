@@ -6,9 +6,32 @@ import { escapeRegex, toRecord, toRecords } from './record.js';
 const PROFILE_FIELDS = ['displayName', 'bio', 'avatarUrl'];
 
 export const userRepo = {
-  async create({ email, username, passwordHash }) {
+  async create({
+    email,
+    username,
+    passwordHash,
+    passwordSalt = null,
+    emailVerified = false,
+    verificationTokenHash = null,
+    verificationTokenExpiresAt = null,
+    role = 'user',
+    isBot = false,
+    oauthProviders = [],
+  }) {
     try {
-      const user = await User.create({ email, username, passwordHash, displayName: username });
+      const user = await User.create({
+        email: email.toLowerCase(),
+        username,
+        passwordHash,
+        passwordSalt,
+        emailVerified,
+        verificationTokenHash,
+        verificationTokenExpiresAt,
+        role,
+        isBot,
+        oauthProviders,
+        displayName: username,
+      });
       return toRecord(user);
     } catch (err) {
       // The service checks first, but two simultaneous sign-ups can both pass that check.
@@ -43,13 +66,17 @@ export const userRepo = {
   },
 
   // Usernames that START with q first, then other matches (username or display name contains q).
+  // Bot accounts are always excluded from user search.
   async search(q, limit = 10) {
     const needle = escapeRegex(q);
-    const prefix = await User.find({ username: new RegExp(`^${needle}`, 'i') }).limit(limit).lean();
+    const prefix = await User.find({ username: new RegExp(`^${needle}`, 'i'), isBot: { $ne: true } })
+      .limit(limit)
+      .lean();
     const rest =
       prefix.length < limit
         ? await User.find({
             _id: { $nin: prefix.map((u) => u._id) },
+            isBot: { $ne: true },
             $or: [{ username: new RegExp(needle, 'i') }, { displayName: new RegExp(needle, 'i') }],
           })
             .limit(limit - prefix.length)
@@ -58,11 +85,18 @@ export const userRepo = {
     return toRecords([...prefix, ...rest]);
   },
 
-  // Newest members first, skipping the given ids. Used to fill "People you may know".
+  // Newest members first, skipping the given ids and bots. Used to fill "People you may know".
   async listExcluding(excludeIds, limit = 10) {
     return toRecords(
-      await User.find({ _id: { $nin: excludeIds } }).sort({ createdAt: -1, _id: -1 }).limit(limit).lean(),
+      await User.find({ _id: { $nin: excludeIds }, isBot: { $ne: true } })
+        .sort({ createdAt: -1, _id: -1 })
+        .limit(limit)
+        .lean(),
     );
+  },
+
+  async listBotIds() {
+    return User.find({ isBot: true }).distinct('_id');
   },
 
   async updateById(id, patch) {
@@ -70,5 +104,39 @@ export const userRepo = {
     for (const key of PROFILE_FIELDS) if (patch[key] !== undefined) $set[key] = patch[key];
     // { new: true } returns the document AFTER the update.
     return toRecord(await User.findByIdAndUpdate(id, { $set }, { new: true }).lean());
+  },
+
+  async updateSecurityById(id, patch) {
+    return toRecord(await User.findByIdAndUpdate(id, { $set: patch }, { new: true }).lean());
+  },
+
+  async incrementTokenVersion(id) {
+    return toRecord(await User.findByIdAndUpdate(id, { $inc: { tokenVersion: 1 } }, { new: true }).lean());
+  },
+
+  async findByVerificationTokenHash(hash) {
+    return toRecord(
+      await User.findOne({ verificationTokenHash: hash, verificationTokenExpiresAt: { $gt: new Date() } }).lean(),
+    );
+  },
+
+  async findByResetTokenHash(hash) {
+    return toRecord(
+      await User.findOne({ resetTokenHash: hash, resetTokenExpiresAt: { $gt: new Date() } }).lean(),
+    );
+  },
+
+  async findByOAuth(provider, providerId) {
+    return toRecord(
+      await User.findOne({ oauthProviders: { $elemMatch: { provider, providerId } } }).lean(),
+    );
+  },
+
+  async recordFailedLogin(id, maxAttempts, lockDurationMs) {
+    const updated = await User.findByIdAndUpdate(id, { $inc: { failedLoginAttempts: 1 } }, { new: true }).lean();
+    if (updated && updated.failedLoginAttempts >= maxAttempts && (!updated.lockUntil || updated.lockUntil <= new Date())) {
+      await User.updateOne({ _id: id }, { $set: { lockUntil: new Date(Date.now() + lockDurationMs) } });
+    }
+    return toRecord(updated);
   },
 };

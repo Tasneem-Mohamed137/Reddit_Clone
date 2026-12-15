@@ -1,9 +1,10 @@
 import { z } from 'zod';
-import { communityRepo, followRepo, postRepo, userPostRepo, userRepo, voteRepo } from '../repositories/index.js';
+import { blockRepo, communityRepo, followRepo, postRepo, userPostRepo, userRepo, voteRepo } from '../repositories/index.js';
 import { AppError } from '../utils/AppError.js';
 import { mediaUrlSchema } from '../utils/mediaUrl.js';
 import { communityService, findCommunityOrThrow } from './community.service.js';
 import { mediaService } from './media.service.js';
+import { notificationService } from './notification.service.js';
 
 // Like Reddit's single composer: a post is a title plus any mix of text, media and a link.
 // The `type` is NOT sent by the client; it is derived from the content (see typeOf).
@@ -34,10 +35,11 @@ export const feedQuerySchema = z.object({
 const SORT_ALIASES = { best: 'hot', hot: 'hot', new: 'new', top: 'top' };
 const toRepoQuery = (q) => ({ sort: SORT_ALIASES[q.sort], range: q.range, cursor: q.cursor, limit: q.limit });
 
-// Posts the viewer hid never show up in listings.
+// Posts the viewer hid or from blocked users never show up in listings.
 const listQuery = async (query, viewerId) => ({
   ...toRepoQuery(query),
   excludeIds: viewerId ? await userPostRepo.listHiddenIds(viewerId) : [],
+  excludeAuthorIds: viewerId ? await blockRepo.listMutuallyBlockedIds(viewerId) : [],
 });
 
 // The type is only a label for feeds/filters; it always follows the content, so it can never disagree with it.
@@ -95,6 +97,9 @@ const toPage = async ({ items, nextCursor }, viewerId) => ({
 export const postService = {
   async create(userId, communityName, input) {
     const community = await findCommunityOrThrow(communityName);
+    if (await communityRepo.isBanned(community.id, userId)) {
+      throw AppError.forbidden('You are banned from this community', 'BANNED_FROM_COMMUNITY');
+    }
     const linkUrl = input.linkUrl ?? null;
     const post = await postRepo.create({
       communityId: community.id,
@@ -105,6 +110,11 @@ export const postService = {
       mediaUrls: input.mediaUrls,
       linkUrl,
       tags: input.tags,
+    });
+    await notificationService.notifyMentions({
+      text: `${input.title} ${input.body}`,
+      actorId: userId,
+      postId: post.id,
     });
     return (await hydrate([post], userId))[0];
   },
@@ -128,8 +138,18 @@ export const postService = {
     const post = await findPostOrThrow(id);
     const allowed = post.authorId === userId || (await communityService.isModerator(post.communityId, userId));
     if (!allowed) throw AppError.forbidden('Only the author or a moderator can delete this post');
+    const community = post.authorId !== userId ? await communityRepo.findById(post.communityId) : null;
     await postRepo.deleteCascade(id);
     await mediaService.removeIfUnused(post.mediaUrls);
+    if (post.authorId !== userId) {
+      await notificationService.notify({
+        userId: post.authorId,
+        type: 'post_removed',
+        actorId: userId,
+        postId: post.id,
+        meta: { postTitle: post.title, communityName: community?.name ?? 'community' },
+      });
+    }
   },
 
   // Pinned posts lead the FIRST page only; later pages continue with the normal order.
@@ -149,7 +169,7 @@ export const postService = {
 
   async listByUser(username, query, viewerId) {
     const user = await userRepo.findByUsername(username);
-    if (!user) throw AppError.notFound('User not found');
+    if (!user || user.isBot) throw AppError.notFound('User not found');
     return toPage(await postRepo.list({ ...(await listQuery(query, viewerId)), authorId: user.id }), viewerId);
   },
 
@@ -159,7 +179,10 @@ export const postService = {
   },
 
   async search(q, limit, viewerId) {
-    return { items: await hydrate(await postRepo.search(q, limit), viewerId) };
+    const blockedSet = viewerId ? new Set(await blockRepo.listMutuallyBlockedIds(viewerId)) : null;
+    const rows = await postRepo.search(q, limit);
+    const visible = blockedSet ? rows.filter((p) => !blockedSet.has(p.authorId)) : rows;
+    return { items: await hydrate(visible, viewerId) };
   },
 
   async popular(query, viewerId) {

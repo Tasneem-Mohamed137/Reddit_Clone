@@ -22,4 +22,13 @@ export const communityController = {
   async listJoined(req, res) {
     res.json({ items: await communityService.listJoined(req.userId) });
   },
+  async ban(req, res) {
+    res.json(await communityService.banUser(req.userId, req.params.name, req.body));
+  },
+  async unban(req, res) {
+    res.json(await communityService.unbanUser(req.userId, req.params.name, req.params.username));
+  },
+  async bans(req, res) {
+    res.json({ items: await communityService.listBans(req.userId, req.params.name) });
+  },
 };

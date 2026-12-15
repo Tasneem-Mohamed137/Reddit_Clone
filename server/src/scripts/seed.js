@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import { env } from '../config/env.js';
 import { userRepo, communityRepo, postRepo, commentRepo, voteRepo, followRepo, chatRepo } from '../repositories/index.js';
+import { ensureAiBotUser } from '../services/aiAgent.service.js';
 import { disconnectMongo } from '../repositories/mongo/connection.js';
 import { allModels } from '../repositories/mongo/models.js';
 
@@ -107,6 +108,8 @@ await followRepo.follow(omar.id, nour.id);
 await followRepo.follow(omar.id, karim.id);
 await followRepo.follow(salma.id, tasneem.id);
 await followRepo.follow(nour.id, tasneem.id);
+
+await ensureAiBotUser();
 
 const chat = await chatRepo.create({ participantIds: [tasneem.id, omar.id], creatorId: omar.id });
 await chatRepo.addMessage({ chatId: chat.id, senderId: omar.id, body: 'Hey! Did you finish the repository pattern part?' });

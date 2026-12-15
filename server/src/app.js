@@ -10,13 +10,52 @@ import { openapi } from './docs/openapi.js';
 import { UPLOAD_DIR } from './middleware/upload.js';
 import { apiRouter } from './routes/index.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
+import { requireSameOrigin } from './middleware/auth.js';
+
+const stripMongoOperators = (value) => {
+  if (Array.isArray(value)) return value.map(stripMongoOperators);
+  if (!value || typeof value !== 'object') return value;
+  const clean = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (k.startsWith('$') || k.includes('.')) continue;
+    clean[k] = stripMongoOperators(v);
+  }
+  return clean;
+};
+
+const sanitizeInputs = (req, _res, next) => {
+  if (req.body && typeof req.body === 'object') req.body = stripMongoOperators(req.body);
+  if (req.query && typeof req.query === 'object') {
+    for (const k of Object.keys(req.query)) {
+      if (k.startsWith('$') || k.includes('.')) delete req.query[k];
+    }
+  }
+  next();
+};
 
 export const app = express();
 
-app.use(helmet());
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "'unsafe-inline'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", 'data:', 'https:'],
+        connectSrc: ["'self'", 'ws:', 'wss:', 'https:'],
+        frameAncestors: ["'none'"],
+      },
+    },
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+    hsts: env.isProd ? { maxAge: 31_536_000, includeSubDomains: true } : false,
+  }),
+);
 app.use(cors({ origin: env.clientOrigin, credentials: true }));
 app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
+app.use(sanitizeInputs);
+app.use(requireSameOrigin);
 
 // Uploaded files get random names that never change, so browsers can cache them for a week.
 // express.static also answers Range requests, which video seeking needs.

@@ -3,6 +3,7 @@ import { communityRepo, userRepo } from '../repositories/index.js';
 import { AppError } from '../utils/AppError.js';
 import { imageUrlSchema } from '../utils/mediaUrl.js';
 import { toPublicUser } from './auth.service.js';
+import { securityLogService } from './securityLog.service.js';
 
 const ruleSchema = z.object({
   title: z.string().trim().min(1).max(100),
@@ -28,6 +29,12 @@ export const listCommunitiesSchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(10),
 });
 
+export const banUserSchema = z.object({
+  username: z.string().trim().min(1),
+  reason: z.string().trim().max(300).optional().default(''),
+  days: z.coerce.number().int().min(1).max(365).optional(),
+});
+
 export const toCommunityDto = (c) => ({
   id: c.id,
   name: c.name,
@@ -47,8 +54,11 @@ export const findCommunityOrThrow = async (name) => {
 
 export const communityService = {
   async isModerator(communityId, userId) {
-    const member = await communityRepo.getMember(communityId, userId);
-    return member?.role === 'moderator';
+    const [member, user] = await Promise.all([
+      communityRepo.getMember(communityId, userId),
+      userRepo.findById(userId),
+    ]);
+    return member?.role === 'moderator' || user?.role === 'admin';
   },
 
   async create(userId, input) {
@@ -84,8 +94,70 @@ export const communityService = {
 
   async join(name, userId) {
     const community = await findCommunityOrThrow(name);
+    if (await communityRepo.isBanned(community.id, userId)) {
+      throw AppError.forbidden('You are banned from this community', 'BANNED_FROM_COMMUNITY');
+    }
     await communityRepo.addMember(community.id, userId); // idempotent
     return this.getByName(name, userId);
+  },
+
+  async banUser(modId, name, { username, reason = '', days }) {
+    const community = await findCommunityOrThrow(name);
+    if (!(await this.isModerator(community.id, modId))) {
+      throw AppError.forbidden('Only moderators can ban users');
+    }
+    const target = await userRepo.findByUsername(username);
+    if (!target) throw AppError.notFound('User not found');
+    if (target.id === modId) throw AppError.badRequest('You cannot ban yourself', 'CANNOT_BAN_SELF');
+    if (target.id === community.creatorId) {
+      throw AppError.badRequest('Cannot ban the community owner', 'CANNOT_BAN_OWNER');
+    }
+    if (target.role === 'admin') {
+      throw AppError.forbidden('Cannot ban a platform admin');
+    }
+    const expiresAt = days ? new Date(Date.now() + days * 24 * 60 * 60_000) : null;
+    await communityRepo.banUser({ communityId: community.id, userId: target.id, bannedBy: modId, reason, expiresAt });
+    await communityRepo.removeMember(community.id, target.id);
+    await securityLogService.record({
+      event: 'community.ban_created',
+      userId: modId,
+      resourceId: community.id,
+      meta: { targetUserId: target.id, reason },
+    });
+    return { banned: true };
+  },
+
+  async unbanUser(modId, name, username) {
+    const community = await findCommunityOrThrow(name);
+    if (!(await this.isModerator(community.id, modId))) {
+      throw AppError.forbidden('Only moderators can unban users');
+    }
+    const target = await userRepo.findByUsername(username);
+    if (!target) throw AppError.notFound('User not found');
+    await communityRepo.unbanUser(community.id, target.id);
+    await securityLogService.record({
+      event: 'community.ban_removed',
+      userId: modId,
+      resourceId: community.id,
+      meta: { targetUserId: target.id },
+    });
+    return { banned: false };
+  },
+
+  async listBans(modId, name) {
+    const community = await findCommunityOrThrow(name);
+    if (!(await this.isModerator(community.id, modId))) {
+      throw AppError.forbidden('Only moderators can view bans');
+    }
+    const bans = await communityRepo.listBans(community.id);
+    const users = new Map((await userRepo.findByIds(bans.map((b) => b.userId))).map((u) => [u.id, toPublicUser(u)]));
+    return bans.map((b) => ({
+      id: b.id,
+      user: users.get(b.userId) ?? null,
+      reason: b.reason,
+      expiresAt: b.expiresAt,
+      createdAt: b.createdAt,
+    }));
   },
 
   async leave(name, userId) {

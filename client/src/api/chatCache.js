@@ -11,3 +11,16 @@ export const appendMessage = (queryClient, message) => {
     };
   });
 };
+
+export const replaceMessage = (queryClient, message) => {
+  queryClient.setQueryData(['chat-messages', message.chatId], (data) => {
+    if (!data) return data;
+    return {
+      ...data,
+      pages: data.pages.map((page) => ({
+        ...page,
+        items: page.items.map((m) => (m.id === message.id ? message : m)),
+      })),
+    };
+  });
+};

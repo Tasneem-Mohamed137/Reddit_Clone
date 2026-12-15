@@ -18,10 +18,16 @@ userRouter.get('/me/saved', requireAuth, validate(feedQuerySchema, 'query'), pos
 userRouter.get('/me/suggestions', requireAuth, validate(suggestionsQuerySchema, 'query'), socialController.suggestions);
 userRouter.get('/me/following', requireAuth, socialController.following);
 userRouter.get('/me/followers', requireAuth, socialController.followers);
+userRouter.get('/me/blocked', requireAuth, socialController.blocked);
 userRouter.patch('/me', requireAuth, validate(updateProfileSchema), userController.updateMe);
 
 userRouter.get('/:username', optionalAuth, userController.get);
+userRouter.get('/:username/followers', socialController.userFollowers);
+userRouter.get('/:username/following', socialController.userFollowing);
 userRouter.post('/:username/follow', requireAuth, socialController.follow);
 userRouter.delete('/:username/follow', requireAuth, socialController.unfollow);
+userRouter.post('/:username/block', requireAuth, socialController.block);
+userRouter.delete('/:username/block', requireAuth, socialController.unblock);
+userRouter.post('/:username/dismiss-suggestion', requireAuth, socialController.dismissSuggestion);
 userRouter.get('/:username/posts', optionalAuth, validate(feedQuerySchema, 'query'), postController.listByUser);
 userRouter.get('/:username/comments', userController.comments);

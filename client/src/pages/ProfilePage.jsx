@@ -1,14 +1,17 @@
+import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { Cake, MessageCircle, Pencil } from 'lucide-react';
-import { api } from '../api/client';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Ban, Cake, MessageCircle, Pencil, X } from 'lucide-react';
+import { api, getErrorMessage } from '../api/client';
 import FeedControls from '../components/feed/FeedControls';
 import PostCard from '../components/feed/PostCard';
 import PostList from '../components/feed/PostList';
 import FollowButton from '../components/people/FollowButton';
+import PersonRow from '../components/people/PersonRow';
 import Avatar from '../components/ui/Avatar';
 import { useAuth } from '../context/AuthContext';
 import { useChat } from '../context/ChatContext';
+import { useToast } from '../context/ToastContext';
 import { useFeedControls } from '../hooks/useFeedControls';
 import { useInfinitePosts } from '../hooks/useInfinitePosts';
 import { formatCount, formatDate, postUrl, timeAgo } from '../utils/format';
@@ -90,7 +93,10 @@ export default function ProfilePage() {
   const { username } = useParams();
   const { user } = useAuth();
   const { messageUser } = useChat();
+  const toast = useToast();
+  const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
+  const [connectionsKind, setConnectionsKind] = useState(null); // 'followers' | 'following' | null
   const tab = params.get('tab') ?? 'overview';
   const selectTab = (id) => setParams(id === 'overview' ? {} : { tab: id });
 
@@ -98,6 +104,22 @@ export default function ProfilePage() {
     queryKey: ['profile', username, user?.id ?? 'anon'],
     queryFn: async () => (await api.get(`/users/${username}`)).data.user,
     retry: false,
+  });
+
+  const connections = useQuery({
+    queryKey: ['profile-connections', username, connectionsKind],
+    queryFn: async () => (await api.get(`/users/${username}/${connectionsKind}`)).data.items,
+    enabled: Boolean(connectionsKind),
+  });
+
+  const toggleBlock = useMutation({
+    mutationFn: () => (profile?.isBlocked ? api.delete(`/users/${username}/block`) : api.post(`/users/${username}/block`)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['profile', username] });
+      queryClient.invalidateQueries({ queryKey: ['social'] });
+      toast(profile?.isBlocked ? `Unblocked u/${username}` : `Blocked u/${username}`, 'success');
+    },
+    onError: (err) => toast(getErrorMessage(err), 'error'),
   });
 
   if (isLoading) return <div className="skeleton h-40" />;
@@ -115,9 +137,14 @@ export default function ProfilePage() {
   return (
     <>
       <section className="flex flex-wrap items-center gap-4 rounded-2xl bg-card p-4 ring-1 ring-line">
-        <Avatar name={profile.username} src={profile.avatarUrl} size={80} />
+        <Avatar name={profile.username} src={profile.avatarUrl} size={80} online={Boolean(profile.online)} />
         <div className="min-w-0 flex-1">
-          <h1 className="rtl-aware text-2xl font-bold">{profile.displayName}</h1>
+          <div className="flex items-center gap-2">
+            <h1 className="rtl-aware text-2xl font-bold">{profile.displayName}</h1>
+            {profile.isBot && (
+              <span className="rounded-full bg-brand/15 px-2 py-0.5 text-[11px] font-semibold text-brand">AI</span>
+            )}
+          </div>
           <div className="flex items-center gap-2 text-sm text-muted">
             u/{profile.username}
             {profile.followsYou && <span className="rounded-full bg-input px-2 py-0.5 text-[10px] font-medium">Follows you</span>}
@@ -125,8 +152,12 @@ export default function ProfilePage() {
           {profile.bio && <p className="rtl-aware mt-2 text-sm">{profile.bio}</p>}
           <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
             <span><b className="text-sm text-ink">{formatCount(profile.karma)}</b> karma</span>
-            <span><b className="text-sm text-ink">{formatCount(profile.followerCount)}</b> followers</span>
-            <span><b className="text-sm text-ink">{formatCount(profile.followingCount)}</b> following</span>
+            <button onClick={() => setConnectionsKind('followers')} className="hover:underline">
+              <b className="text-sm text-ink">{formatCount(profile.followerCount)}</b> followers
+            </button>
+            <button onClick={() => setConnectionsKind('following')} className="hover:underline">
+              <b className="text-sm text-ink">{formatCount(profile.followingCount)}</b> following
+            </button>
             <span className="flex items-center gap-1.5"><Cake size={14} /> Cake day: {formatDate(profile.cakeDay)}</span>
           </div>
         </div>
@@ -136,14 +167,49 @@ export default function ProfilePage() {
             <Pencil size={16} /> Edit profile
           </Link>
         ) : (
-          <div className="flex items-center gap-2">
-            <FollowButton username={profile.username} className="!h-9 !px-5 !text-sm" />
-            <button onClick={() => messageUser(profile.username)} className="flex h-9 items-center gap-1.5 rounded-full border border-line px-4 text-sm font-semibold hover:bg-hover">
-              <MessageCircle size={16} /> Message
-            </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {!profile.isBlocked && (
+              <>
+                {!profile.isBot && <FollowButton username={profile.username} className="!h-9 !px-5 !text-sm" />}
+                <button onClick={() => messageUser(profile.username)} className="flex h-9 items-center gap-1.5 rounded-full border border-line px-4 text-sm font-semibold hover:bg-hover">
+                  <MessageCircle size={16} /> Message
+                </button>
+              </>
+            )}
+            {user && !profile.isBot && (
+              <button
+                onClick={() => toggleBlock.mutate()}
+                disabled={toggleBlock.isPending}
+                className={`flex h-9 items-center gap-1.5 rounded-full border border-line px-4 text-sm font-semibold hover:bg-hover ${
+                  profile.isBlocked ? 'text-red-500' : 'text-muted'
+                }`}
+              >
+                <Ban size={15} /> {profile.isBlocked ? 'Unblock' : 'Block'}
+              </button>
+            )}
           </div>
         )}
       </section>
+
+      {connectionsKind && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setConnectionsKind(null)}>
+          <div className="flex max-h-[75vh] w-full max-w-md flex-col rounded-2xl bg-card p-4 shadow-xl ring-1 ring-line" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-base font-semibold capitalize">{connectionsKind}</h2>
+              <button onClick={() => setConnectionsKind(null)} className="rounded-full p-1 hover:bg-hover" aria-label="Close">
+                <X size={18} />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto">
+              {connections.isLoading && <div className="skeleton h-14" />}
+              {connections.data?.length === 0 && <p className="py-8 text-center text-sm text-muted">No {connectionsKind} yet.</p>}
+              {connections.data?.map((person) => (
+                <PersonRow key={person.id} person={person} compact />
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="my-3 flex gap-1">
         {[...TABS, ...(isMe ? [{ id: 'saved', label: 'Saved' }] : [])].map((t) => (

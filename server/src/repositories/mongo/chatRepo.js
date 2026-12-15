@@ -20,10 +20,10 @@ const toChat = (doc) => {
 };
 
 export const chatRepo = {
-  async create({ participantIds, creatorId }) {
+  async create({ participantIds, creatorId, name = null }) {
     const memberKey = memberKeyOf(participantIds);
     try {
-      const chat = await Chat.create({ memberKey, creatorId, members: participantIds.map((userId) => ({ userId })) });
+      const chat = await Chat.create({ memberKey, name, creatorId, members: participantIds.map((userId) => ({ userId })) });
       return toChat(chat.toObject());
     } catch (err) {
       // Two "open chat" requests raced: the unique memberKey kept only one, return that one.
@@ -51,9 +51,9 @@ export const chatRepo = {
 
   // Insert the message, then move the chat's lastMessageAt and mark it read FOR THE SENDER.
   // 'members.$.readAt': `$` is the positional operator = "the array element the filter matched".
-  async addMessage({ chatId, senderId, body }) {
+  async addMessage({ chatId, senderId, body = '', mediaUrls = [] }) {
     return withTransaction(async (session) => {
-      const [message] = await Message.create([{ chatId, senderId, body }], { session });
+      const [message] = await Message.create([{ chatId, senderId, body, mediaUrls }], { session });
       await Chat.updateOne(
         { _id: chatId, 'members.userId': senderId },
         { $set: { lastMessageAt: message.createdAt, 'members.$.readAt': message.createdAt } },
@@ -61,6 +61,75 @@ export const chatRepo = {
       );
       return toRecord(message);
     });
+  },
+
+  async findMessageById(msgId) {
+    return toRecord(await Message.findById(msgId).lean());
+  },
+
+  async updateMessage(msgId, body) {
+    return toRecord(
+      await Message.findByIdAndUpdate(msgId, { $set: { body, editedAt: new Date() } }, { new: true }).lean(),
+    );
+  },
+
+  async softDeleteMessage(msgId) {
+    return toRecord(
+      await Message.findByIdAndUpdate(
+        msgId,
+        { $set: { body: '', mediaUrls: [], deleted: true, editedAt: new Date() } },
+        { new: true },
+      ).lean(),
+    );
+  },
+
+  async renameChat(chatId, name) {
+    return toChat(await Chat.findByIdAndUpdate(chatId, { $set: { name } }, { new: true }).lean());
+  },
+
+  async addMembers(chatId, newUserIds) {
+    const chat = await Chat.findById(chatId).lean();
+    if (!chat) return null;
+    const existing = new Set(chat.members.map((m) => m.userId));
+    const toAdd = [...new Set(newUserIds)].filter((id) => !existing.has(id));
+    if (toAdd.length === 0) return toChat(chat);
+    const updatedMembers = [...chat.members, ...toAdd.map((userId) => ({ userId, readAt: null }))];
+    const memberKey = memberKeyOf(updatedMembers.map((m) => m.userId));
+    try {
+      return toChat(
+        await Chat.findByIdAndUpdate(chatId, { $set: { members: updatedMembers, memberKey } }, { new: true }).lean(),
+      );
+    } catch (err) {
+      if (!isDuplicateKey(err)) throw err;
+      return toChat(
+        await Chat.findByIdAndUpdate(
+          chatId,
+          { $set: { members: updatedMembers, memberKey: `group:${chatId}` } },
+          { new: true },
+        ).lean(),
+      );
+    }
+  },
+
+  async removeMember(chatId, userId) {
+    const chat = await Chat.findById(chatId).lean();
+    if (!chat) return null;
+    const updatedMembers = chat.members.filter((m) => m.userId !== userId);
+    const memberKey = memberKeyOf(updatedMembers.map((m) => m.userId));
+    try {
+      return toChat(
+        await Chat.findByIdAndUpdate(chatId, { $set: { members: updatedMembers, memberKey } }, { new: true }).lean(),
+      );
+    } catch (err) {
+      if (!isDuplicateKey(err)) throw err;
+      return toChat(
+        await Chat.findByIdAndUpdate(
+          chatId,
+          { $set: { members: updatedMembers, memberKey: `group:${chatId}` } },
+          { new: true },
+        ).lean(),
+      );
+    }
   },
 
   // The newest `limit` messages older than `before`, returned oldest first (chat order).
@@ -81,7 +150,9 @@ export const chatRepo = {
   },
 
   async markRead(chatId, userId) {
-    await Chat.updateOne({ _id: chatId, 'members.userId': userId }, { $set: { 'members.$.readAt': new Date() } });
+    const now = new Date();
+    await Chat.updateOne({ _id: chatId, 'members.userId': userId }, { $set: { 'members.$.readAt': now } });
+    return now.toISOString();
   },
 
   // { [chatId]: number of messages from other people newer than my readAt }

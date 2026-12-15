@@ -97,6 +97,11 @@ Request flow: `route -> controller -> service -> repository`. Errors are thrown 
 ## Chat (WebSocket)
 Writes go over REST (`POST /chats/:id/messages`, validated and rate limited). The server then pushes `{ type: "chat.message", chatId, message }` to every member over `ws://host/ws`. The socket authenticates with the same httpOnly cookie and checks the `Origin` header. The client reconnects with exponential backoff and refetches after a reconnect.
 
+## Email & Google OAuth setup (`server/.env`)
+- **Email verification & password reset (SMTP):** Set `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_SECURE=false`, `SMTP_USER=<your-gmail>`, `SMTP_PASS=<16-char-gmail-app-password>`, and `EMAIL_FROM=Reddit Clone <your-gmail>`. When `SMTP_USER`/`SMTP_PASS` are omitted, emails fall back to console logs and the dev outbox.
+- **Google OAuth 2.0:** Create a Web OAuth Client in Google Cloud Console with authorized JavaScript origin `http://localhost:5173` and redirect URI `http://localhost:5173/oauth/google` (or `${CLIENT_ORIGIN}/oauth/google`), then set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `server/.env`.
+- **AI System Bot:** u/snoo_ai is a built-in AI assistant system account (`isBot: true`): it cannot be logged into, followed or blocked, and is excluded from suggestions and social stats.
+
 ## Uploads
 `POST /uploads` (multipart, field `files`): JPG/PNG/GIF/WEBP up to 10 MB, MP4/WEBM/MOV up to 50 MB, max 10 files. Files are stored in `server/uploads` under random names, with the extension taken from the MIME type (not the client's file name). Posts store only the URLs.
 

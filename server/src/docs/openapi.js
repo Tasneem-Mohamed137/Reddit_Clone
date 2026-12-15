@@ -73,6 +73,7 @@ export const openapi = {
         bio: { type: 'string' },
         avatarUrl: { type: 'string', nullable: true },
         karma: { type: 'integer' },
+        isBot: { type: 'boolean', description: 'u/snoo_ai is a built-in AI assistant system account (isBot: true): it cannot be logged into, followed or blocked, and is excluded from suggestions and social stats.' },
         createdAt: { type: 'string', format: 'date-time' },
         email: { type: 'string', description: 'Only returned for the signed-in user' },
         followerCount: { type: 'integer', description: 'Only on GET /users/{username}' },
@@ -143,13 +144,76 @@ export const openapi = {
         responses: { 200: userOut('OK. Sets the access_token cookie.'), 400: E.validation, 401: err('INVALID_CREDENTIALS') },
       },
     },
-    '/auth/logout': { post: { tags: ['Auth'], summary: 'Clear the auth cookie', responses: { 204: { description: 'Signed out' } } } },
+    '/auth/logout': { post: { tags: ['Auth'], summary: 'Clear the auth and refresh cookies', responses: { 204: { description: 'Signed out' } } } },
+    '/auth/logout-all': { post: { tags: ['Auth'], summary: 'Invalidate all active sessions and cookies across devices', security: AUTH, responses: { 204: { description: 'All sessions invalidated' }, 401: E.unauthorized } } },
+    '/auth/refresh': { post: { tags: ['Auth'], summary: 'Rotate refresh token and issue a fresh access cookie', responses: { 200: userOut('Refreshed'), 401: E.unauthorized } } },
     '/auth/me': { get: { tags: ['Auth'], summary: 'Current user', security: AUTH, responses: { 200: userOut('OK'), 401: E.unauthorized } } },
     '/auth/username-available': {
       get: {
         tags: ['Auth'], summary: 'Live username availability check',
         parameters: [{ name: 'username', in: 'query', required: true, schema: { type: 'string' } }],
         responses: { 200: { description: 'OK', content: { 'application/json': { example: { available: true } } } }, 400: E.validation },
+      },
+    },
+    '/auth/verify-email': {
+      get: {
+        tags: ['Auth'], summary: 'Verify email with token query param',
+        parameters: [{ name: 'token', in: 'query', required: true, schema: { type: 'string' } }],
+        responses: { 200: userOut('Verified'), 400: err('INVALID_VERIFICATION_TOKEN') },
+      },
+      post: {
+        tags: ['Auth'], summary: 'Verify email with token in body',
+        requestBody: reqBody({ token: 'hex-token' }),
+        responses: { 200: userOut('Verified'), 400: err('INVALID_VERIFICATION_TOKEN') },
+      },
+    },
+    '/auth/resend-verification': {
+      post: { tags: ['Auth'], summary: 'Resend email verification link', security: AUTH, responses: { 200: { description: 'Sent' }, 401: E.unauthorized, 429: E.rate } },
+    },
+    '/auth/change-password': {
+      post: {
+        tags: ['Auth'], summary: 'Change password and rotate all sessions', security: AUTH,
+        requestBody: reqBody({ currentPassword: 'Password123!', newPassword: 'NewPassword123!' }),
+        responses: { 200: userOut('Password updated'), 400: E.validation, 401: err('INVALID_CREDENTIALS') },
+      },
+    },
+    '/auth/forgot-password': {
+      post: {
+        tags: ['Auth'], summary: 'Send a password reset link if the email exists',
+        requestBody: reqBody({ email: 'tasneem@example.com' }),
+        responses: { 200: { description: 'Accepted' }, 400: E.validation, 429: E.rate },
+      },
+    },
+    '/auth/reset-password': {
+      post: {
+        tags: ['Auth'], summary: 'Reset password using a reset token',
+        requestBody: reqBody({ token: 'hex-token', newPassword: 'NewPassword123!' }),
+        responses: { 200: { description: 'Reset complete' }, 400: err('INVALID_RESET_TOKEN') },
+      },
+    },
+    '/auth/sessions': {
+      get: { tags: ['Auth'], summary: 'List active refresh-token sessions for the current user', security: AUTH, responses: { 200: { description: 'OK' }, 401: E.unauthorized } },
+    },
+    '/auth/sessions/{id}': {
+      delete: { tags: ['Auth'], summary: 'Revoke a specific session', security: AUTH, parameters: [pathParam('id')], responses: { 204: { description: 'Revoked' }, 401: E.unauthorized, 404: E.notFound } },
+    },
+    '/auth/security-events': {
+      get: { tags: ['Auth'], summary: 'Recent security activity for the current user', security: AUTH, responses: { 200: { description: 'OK' }, 401: E.unauthorized } },
+    },
+    '/auth/admin/security-logs': {
+      get: { tags: ['Auth', 'Moderation'], summary: 'Platform-wide security audit logs (admin only)', security: AUTH, responses: { 200: { description: 'OK' }, 401: E.unauthorized, 403: E.forbidden } },
+    },
+    '/auth/oauth/google/url': {
+      get: {
+        tags: ['Auth'], summary: 'Get Google OAuth authorization redirect URL with signed state',
+        responses: { 200: { description: 'OK' }, 501: err('OAUTH_NOT_CONFIGURED') },
+      },
+    },
+    '/auth/oauth/google/callback': {
+      post: {
+        tags: ['Auth'], summary: 'Exchange Google OAuth code, verify user identity, and issue session cookies',
+        requestBody: reqBody({ code: 'google-auth-code', state: 'signed-state-jwt' }),
+        responses: { 200: userOut('Signed in with Google'), 400: err('INVALID_OAUTH_STATE'), 401: err('OAUTH_TOKEN_ERROR'), 501: err('OAUTH_NOT_CONFIGURED') },
       },
     },
 
@@ -226,8 +290,19 @@ export const openapi = {
       post: {
         tags: ['Posts'], summary: 'Create a post: title plus any mix of text (markdown), media and a link. The type is derived.', security: AUTH, parameters: [pathParam('name')],
         requestBody: reqBody({ title: 'My desk', body: 'Check **this** out', mediaUrls: ['/uploads/3f2c9a1e-7b1d-4c55-9a52-2a0f5d1c1e11.png'], linkUrl: 'https://example.com', tags: ['spoiler'] }),
-        responses: { 201: postOut('Created'), 400: E.validation, 401: E.unauthorized, 404: E.notFound },
+        responses: { 201: postOut('Created'), 400: E.validation, 401: E.unauthorized, 403: err('BANNED_FROM_COMMUNITY'), 404: E.notFound },
       },
+    },
+    '/communities/{name}/bans': {
+      get: { tags: ['Moderation'], summary: 'List banned users in a community (moderators only)', security: AUTH, parameters: [pathParam('name')], responses: { 200: { description: 'OK' }, 401: E.unauthorized, 403: E.forbidden, 404: E.notFound } },
+      post: {
+        tags: ['Moderation'], summary: 'Ban a user from a community (moderators only)', security: AUTH, parameters: [pathParam('name')],
+        requestBody: reqBody({ username: 'spammer', reason: 'Spamming links', days: 7 }),
+        responses: { 200: { description: 'Banned' }, 400: err('CANNOT_BAN_OWNER'), 401: E.unauthorized, 403: E.forbidden, 404: E.notFound },
+      },
+    },
+    '/communities/{name}/bans/{username}': {
+      delete: { tags: ['Moderation'], summary: 'Unban a user from a community (moderators only)', security: AUTH, parameters: [pathParam('name'), pathParam('username')], responses: { 200: { description: 'Unbanned' }, 401: E.unauthorized, 403: E.forbidden, 404: E.notFound } },
     },
 
     '/posts': {
@@ -345,26 +420,77 @@ export const openapi = {
     '/users/me/followers': {
       get: { tags: ['Social'], summary: 'People who follow me', security: AUTH, responses: { 200: people('OK'), 401: E.unauthorized } },
     },
+    '/users/me/blocked': {
+      get: { tags: ['Social'], summary: 'Users I have blocked', security: AUTH, responses: { 200: people('OK'), 401: E.unauthorized } },
+    },
+    '/users/{username}/followers': {
+      get: { tags: ['Social'], summary: 'Public followers list of a user', parameters: [pathParam('username')], responses: { 200: people('OK'), 404: E.notFound } },
+    },
+    '/users/{username}/following': {
+      get: { tags: ['Social'], summary: 'Public following list of a user', parameters: [pathParam('username')], responses: { 200: people('OK'), 404: E.notFound } },
+    },
     '/users/{username}/follow': {
       post: {
         tags: ['Social'], summary: 'Follow a user (idempotent)', security: AUTH, parameters: [pathParam('username')],
-        responses: { 200: ok('Following', followState), 400: err('CANNOT_FOLLOW_SELF'), 401: E.unauthorized, 404: E.notFound },
+        responses: { 200: ok('Following', followState), 400: err('CANNOT_FOLLOW_SELF'), 401: E.unauthorized, 403: E.forbidden, 404: E.notFound },
       },
       delete: {
         tags: ['Social'], summary: 'Unfollow a user', security: AUTH, parameters: [pathParam('username')],
         responses: { 200: ok('Unfollowed', followState), 401: E.unauthorized, 404: E.notFound },
       },
     },
+    '/users/{username}/block': {
+      post: {
+        tags: ['Social'], summary: 'Block a user and remove follow edges', security: AUTH, parameters: [pathParam('username')],
+        responses: { 200: ok('Blocked', obj({ blocked: { type: 'boolean' } })), 400: err('CANNOT_BLOCK_SELF'), 401: E.unauthorized, 404: E.notFound },
+      },
+      delete: {
+        tags: ['Social'], summary: 'Unblock a user', security: AUTH, parameters: [pathParam('username')],
+        responses: { 200: ok('Unblocked', obj({ blocked: { type: 'boolean' } })), 401: E.unauthorized, 404: E.notFound },
+      },
+    },
+    '/users/{username}/dismiss-suggestion': {
+      post: {
+        tags: ['Social'], summary: 'Dismiss a person from suggestions', security: AUTH, parameters: [pathParam('username')],
+        responses: { 200: ok('Dismissed', obj({ dismissed: { type: 'boolean' } })), 401: E.unauthorized, 404: E.notFound },
+      },
+    },
 
     '/chats': {
       get: {
-        tags: ['Chat'], summary: 'My chat threads with last message and unread count', security: AUTH,
+        tags: ['Chat'], summary: 'My chat threads with last message, unread count, and readAt', security: AUTH,
         responses: { 200: ok('OK', obj({ items: { type: 'array', items: chatSchema } })), 401: E.unauthorized },
       },
       post: {
-        tags: ['Chat'], summary: 'Open (or create) a chat with 1-8 usernames. Several usernames make a group chat.', security: AUTH,
-        requestBody: reqBody({ usernames: ['omar_dev'] }),
-        responses: { 200: ok('OK', obj({ chat: chatSchema })), 400: err('VALIDATION_ERROR / CANNOT_CHAT_SELF'), 401: E.unauthorized, 404: E.notFound },
+        tags: ['Chat'], summary: 'Open (or create) a chat with 1-7 usernames. Several usernames make a group chat.', security: AUTH,
+        requestBody: reqBody({ usernames: ['omar_dev'], name: 'Optional group name' }),
+        responses: { 200: ok('OK', obj({ chat: chatSchema })), 400: err('VALIDATION_ERROR / CANNOT_CHAT_SELF'), 401: E.unauthorized, 403: E.forbidden, 404: E.notFound },
+      },
+    },
+    '/chats/ai': {
+      post: {
+        tags: ['Chat'], summary: 'Open (or create) 1:1 chat with the Snoo AI Agent (tool-calling chatbot)', security: AUTH,
+        responses: { 200: ok('OK', obj({ chat: chatSchema })), 401: E.unauthorized },
+      },
+    },
+    '/chats/{id}': {
+      patch: {
+        tags: ['Chat'], summary: 'Rename a group chat', security: AUTH, parameters: [pathParam('id')],
+        requestBody: reqBody({ name: 'New Group Title' }),
+        responses: { 200: ok('Renamed', obj({ chat: chatSchema })), 400: err('NOT_A_GROUP'), 401: E.unauthorized, 404: E.notFound },
+      },
+    },
+    '/chats/{id}/members': {
+      post: {
+        tags: ['Chat'], summary: 'Add members to a group chat', security: AUTH, parameters: [pathParam('id')],
+        requestBody: reqBody({ usernames: ['salma'] }),
+        responses: { 200: ok('Updated', obj({ chat: chatSchema })), 400: err('NOT_A_GROUP / GROUP_FULL'), 401: E.unauthorized, 404: E.notFound },
+      },
+    },
+    '/chats/{id}/membership': {
+      delete: {
+        tags: ['Chat'], summary: 'Leave a group chat', security: AUTH, parameters: [pathParam('id')],
+        responses: { 204: { description: 'Left group chat' }, 400: err('NOT_A_GROUP'), 401: E.unauthorized, 404: E.notFound },
       },
     },
     '/chats/{id}/messages': {
@@ -374,34 +500,53 @@ export const openapi = {
         responses: { 200: ok('OK', obj({ items: { type: 'array', items: messageSchema }, nextBefore: { type: 'string', nullable: true } })), 401: E.unauthorized, 404: E.notFound },
       },
       post: {
-        tags: ['Chat'], summary: 'Send a message. Pushed live to all members over WebSocket (ws://host/ws, same auth cookie).', security: AUTH,
-        parameters: [pathParam('id')], requestBody: reqBody({ body: 'Hello!' }),
-        responses: { 201: ok('Sent', obj({ message: messageSchema })), 400: E.validation, 401: E.unauthorized, 404: E.notFound, 429: E.rate },
+        tags: ['Chat'], summary: 'Send a text or media message. Pushed live over WebSocket (ws://host/ws).', security: AUTH,
+        parameters: [pathParam('id')], requestBody: reqBody({ body: 'Hello!', mediaUrls: [] }),
+        responses: { 201: ok('Sent', obj({ message: messageSchema })), 400: E.validation, 401: E.unauthorized, 403: E.forbidden, 404: E.notFound, 429: E.rate },
+      },
+    },
+    '/chats/{id}/messages/{msgId}': {
+      patch: {
+        tags: ['Chat'], summary: 'Edit your own chat message', security: AUTH, parameters: [pathParam('id'), pathParam('msgId')],
+        requestBody: reqBody({ body: 'Edited message' }),
+        responses: { 200: ok('Updated', obj({ message: messageSchema })), 400: err('MESSAGE_DELETED'), 401: E.unauthorized, 403: E.forbidden, 404: E.notFound },
+      },
+      delete: {
+        tags: ['Chat'], summary: 'Soft-delete your own chat message', security: AUTH, parameters: [pathParam('id'), pathParam('msgId')],
+        responses: { 200: ok('Deleted', obj({ message: messageSchema })), 401: E.unauthorized, 403: E.forbidden, 404: E.notFound },
       },
     },
     '/chats/{id}/read': {
       post: {
-        tags: ['Chat'], summary: 'Mark the chat as read for me', security: AUTH, parameters: [pathParam('id')],
+        tags: ['Chat'], summary: 'Mark the chat as read for me and emit chat.read over WebSocket', security: AUTH, parameters: [pathParam('id')],
         responses: { 204: { description: 'Marked as read' }, 401: E.unauthorized, 404: E.notFound },
       },
     },
     '/notifications': {
       get: {
-        tags: ['Notifications'], summary: 'My notifications (comments on my posts, replies to my comments, new followers), newest first', security: AUTH,
+        tags: ['Notifications'], summary: 'My notifications with cursor pagination and category filtering, newest first', security: AUTH,
+        parameters: [
+          queryParam('before', { type: 'string', format: 'date-time' }),
+          queryParam('limit', { type: 'integer', default: 20, maximum: 50 }),
+          queryParam('filter', { type: 'string', enum: ['all', 'unread', 'comments', 'follows', 'mentions'], default: 'all' }),
+        ],
         responses: {
           200: ok('OK', obj({
             items: {
               type: 'array',
               items: obj({
                 id: { type: 'string' },
-                type: { type: 'string', enum: ['post_comment', 'comment_reply', 'follow'] },
+                type: { type: 'string', enum: ['post_comment', 'comment_reply', 'follow', 'mention', 'upvote_milestone', 'post_removed'] },
                 read: { type: 'boolean' },
+                commentId: { type: 'string', nullable: true },
+                meta: { type: 'object', nullable: true },
                 createdAt: { type: 'string', format: 'date-time' },
                 actor: personSchema,
                 post: { type: 'object', nullable: true, properties: { id: { type: 'string' }, title: { type: 'string' }, communityName: { type: 'string' } } },
               }),
             },
             unreadCount: { type: 'integer' },
+            nextBefore: { type: 'string', nullable: true },
           })),
           401: E.unauthorized,
         },
@@ -412,6 +557,12 @@ export const openapi = {
     },
     '/notifications/read-all': {
       post: { tags: ['Notifications'], summary: 'Mark every notification as read', security: AUTH, responses: { 204: { description: 'Done' }, 401: E.unauthorized } },
+    },
+    '/notifications/{id}/read': {
+      post: { tags: ['Notifications'], summary: 'Mark one notification as read', security: AUTH, parameters: [pathParam('id')], responses: { 204: { description: 'Done' }, 401: E.unauthorized, 404: E.notFound } },
+    },
+    '/notifications/{id}': {
+      delete: { tags: ['Notifications'], summary: 'Delete one notification', security: AUTH, parameters: [pathParam('id')], responses: { 204: { description: 'Deleted' }, 401: E.unauthorized, 404: E.notFound } },
     },
     '/comments/{id}/vote': {
       put: {

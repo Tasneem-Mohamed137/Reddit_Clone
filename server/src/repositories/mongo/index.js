@@ -13,3 +13,6 @@ export { followRepo } from './followRepo.js';
 export { chatRepo } from './chatRepo.js';
 export { notificationRepo } from './notificationRepo.js';
 export { userPostRepo } from './userPostRepo.js';
+export { blockRepo } from './blockRepo.js';
+export { sessionRepo } from './sessionRepo.js';
+export { securityLogRepo } from './securityLogRepo.js';

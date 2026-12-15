@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { communityRepo, userRepo } from '../repositories/index.js';
+import { blockRepo, communityRepo, userRepo } from '../repositories/index.js';
 import { toCommunityDto } from './community.service.js';
 import { toPublicUser } from './auth.service.js';
 import { postService } from './post.service.js';
@@ -13,7 +13,11 @@ export const searchSchema = z.object({
 export const searchService = {
   async search({ q, type, limit }, viewerId) {
     if (type === 'posts') return (await postService.search(q, limit, viewerId)).items;
-    if (type === 'users') return (await userRepo.search(q, limit)).map(toPublicUser);
+    if (type === 'users') {
+      const blockedSet = viewerId ? new Set(await blockRepo.listMutuallyBlockedIds(viewerId)) : null;
+      const users = await userRepo.search(q, limit);
+      return (blockedSet ? users.filter((u) => !blockedSet.has(u.id)) : users).map(toPublicUser);
+    }
     return (await communityRepo.search(q, limit)).map(toCommunityDto);
   },
 };

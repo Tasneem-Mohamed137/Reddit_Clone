@@ -1,7 +1,7 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, getErrorMessage } from '../api/client';
-import { appendMessage } from '../api/chatCache';
+import { appendMessage, replaceMessage } from '../api/chatCache';
 import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
 
@@ -14,6 +14,15 @@ export function ChatProvider({ children }) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState('empty'); // 'empty' (thread list only) | 'create' | 'chat'
   const [chatId, setChatId] = useState(null);
+  const [typingUsers, setTypingUsers] = useState({}); // { [chatId]: { [userId]: true } }
+  const [streamingMessages, setStreamingMessages] = useState({}); // { [chatId]: string }
+  const [wsConnected, setWsConnected] = useState(false);
+  const wsRef = useRef(null);
+  const chatIdRef = useRef(chatId);
+
+  useEffect(() => {
+    chatIdRef.current = chatId;
+  }, [chatId]);
 
   const chats = useQuery({
     queryKey: ['chats'],
@@ -27,6 +36,7 @@ export function ChatProvider({ children }) {
   useEffect(() => {
     if (!user) {
       setOpen(false);
+      setTypingUsers({});
       return undefined;
     }
 
@@ -39,9 +49,11 @@ export function ChatProvider({ children }) {
     const connect = () => {
       const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
       socket = new WebSocket(`${scheme}://${window.location.host}/ws`);
+      wsRef.current = socket;
 
       socket.onopen = () => {
         attempts = 0;
+        setWsConnected(true);
         // After a reconnect we may have missed events, so refetch instead of trusting the cache.
         if (wasConnected) {
           queryClient.invalidateQueries({ queryKey: ['chats'] });
@@ -54,17 +66,87 @@ export function ChatProvider({ children }) {
       socket.onmessage = (event) => {
         const data = JSON.parse(event.data);
         if (data.type === 'notification') {
-          // The bell badge and the notifications page refetch themselves.
           queryClient.invalidateQueries({ queryKey: ['notifications'] });
+          if (
+            typeof Notification !== 'undefined' &&
+            Notification.permission === 'granted' &&
+            localStorage.getItem('desktop_notifications') === 'true' &&
+            document.hidden
+          ) {
+            new Notification('Reddit Clone', { body: 'You have a new notification' });
+          }
         } else if (data.type === 'chat.message') {
           appendMessage(queryClient, data.message);
+          setTypingUsers((prev) => {
+            if (!prev[data.chatId]?.[data.message.senderId]) return prev;
+            const nextChat = { ...prev[data.chatId] };
+            delete nextChat[data.message.senderId];
+            return { ...prev, [data.chatId]: nextChat };
+          });
+          setStreamingMessages((prev) => {
+            if (!(data.chatId in prev)) return prev;
+            const next = { ...prev };
+            delete next[data.chatId];
+            return next;
+          });
           queryClient.invalidateQueries({ queryKey: ['chats'] });
+        } else if (data.type === 'chat.stream_chunk') {
+          setStreamingMessages((prev) => ({
+            ...prev,
+            [data.chatId]: (prev[data.chatId] ?? '') + data.chunk,
+          }));
+        } else if (data.type === 'chat.message_updated' || data.type === 'chat.message_deleted') {
+          replaceMessage(queryClient, data.message);
+          queryClient.invalidateQueries({ queryKey: ['chats'] });
+        } else if (data.type === 'chat.read') {
+          queryClient.setQueryData(['chats'], (list) =>
+            list?.map((c) =>
+              c.id === data.chatId ? { ...c, readAt: { ...(c.readAt ?? {}), [data.userId]: data.readAt } } : c,
+            ),
+          );
+        } else if (data.type === 'chat.typing') {
+          setTypingUsers((prev) => {
+            const current = { ...(prev[data.chatId] ?? {}) };
+            if (data.isTyping) current[data.userId] = true;
+            else delete current[data.userId];
+            return { ...prev, [data.chatId]: current };
+          });
+        } else if (data.type === 'chat.updated') {
+          queryClient.invalidateQueries({ queryKey: ['chats'] });
+        } else if (data.type === 'chat.left') {
+          queryClient.invalidateQueries({ queryKey: ['chats'] });
+          if (chatIdRef.current === data.chatId) {
+            setMode('empty');
+            setChatId(null);
+          }
+        } else if (data.type === 'presence') {
+          queryClient.setQueryData(['chats'], (list) =>
+            list?.map((c) => ({
+              ...c,
+              participants: c.participants.map((p) => (p.id === data.userId ? { ...p, online: data.online } : p)),
+            })),
+          );
+          queryClient.invalidateQueries({ queryKey: ['social'] });
         }
       };
 
       // Reconnect with exponential backoff: 1s, 2s, 4s ... capped at 15s.
-      socket.onclose = () => {
-        if (!stopped) timer = setTimeout(connect, Math.min(1000 * 2 ** attempts++, 15_000));
+      // If it never connected (e.g. backend down or stale cookie), try refresh once and stop after 4 attempts.
+      socket.onclose = async () => {
+        if (wsRef.current === socket) wsRef.current = null;
+        setWsConnected(false);
+        if (stopped) return;
+        if (!wasConnected) {
+          if (attempts === 1) {
+            try {
+              await api.post('/auth/refresh');
+            } catch {
+              return;
+            }
+          }
+          if (attempts >= 4) return;
+        }
+        timer = setTimeout(connect, Math.min(1000 * 2 ** attempts++, 15_000));
       };
     };
 
@@ -72,9 +154,17 @@ export function ChatProvider({ children }) {
     return () => {
       stopped = true;
       clearTimeout(timer);
+      wsRef.current = null;
       socket.close();
     };
   }, [user?.id, queryClient]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const sendTyping = useCallback((targetChatId, isTyping) => {
+    const ws = wsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN && targetChatId) {
+      ws.send(JSON.stringify({ type: 'chat.typing', chatId: targetChatId, isTyping }));
+    }
+  }, []);
 
   const openPanel = () => {
     if (!user) {
@@ -91,6 +181,10 @@ export function ChatProvider({ children }) {
     chatId,
     chats,
     unreadTotal,
+    typingUsers,
+    streamingMessages,
+    wsConnected,
+    sendTyping,
     togglePanel: () => (open ? setOpen(false) : openPanel()),
     closePanel: () => setOpen(false),
     startNewChat: () => openPanel() && setMode('create'),
@@ -102,6 +196,17 @@ export function ChatProvider({ children }) {
       setChatId(id);
       setMode('chat');
       setOpen(true);
+    },
+    openAiChat: async () => {
+      if (!openPanel()) return;
+      try {
+        const { data } = await api.post('/chats/ai');
+        queryClient.invalidateQueries({ queryKey: ['chats'] });
+        setChatId(data.chat.id);
+        setMode('chat');
+      } catch (err) {
+        toast(getErrorMessage(err), 'error');
+      }
     },
     // Used by "Message" buttons: open (or create) the chat with one user and show it.
     messageUser: async (username) => {

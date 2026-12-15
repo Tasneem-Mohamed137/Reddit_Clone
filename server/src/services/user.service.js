@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { commentRepo, communityRepo, followRepo, postRepo, userRepo } from '../repositories/index.js';
+import { blockRepo, commentRepo, communityRepo, followRepo, postRepo, userRepo } from '../repositories/index.js';
+import { isUserOnline } from '../realtime/hub.js';
 import { AppError } from '../utils/AppError.js';
 import { toPublicUser, toSelf } from './auth.service.js';
 import { imageUrlSchema } from '../utils/mediaUrl.js';
@@ -12,7 +13,7 @@ export const updateProfileSchema = z.object({
 
 const findUserOrThrow = async (username) => {
   const user = await userRepo.findByUsername(username);
-  if (!user) throw AppError.notFound('User not found');
+  if (!user || user.isBot) throw AppError.notFound('User not found');
   return user;
 };
 
@@ -20,13 +21,23 @@ export const userService = {
   // Karma = total score of the user's posts (computed on read, so it can never drift).
   async getProfile(username, viewerId) {
     const user = await findUserOrThrow(username);
-    const [karma, followerCount, followingCount, followsYou] = await Promise.all([
+    const [karma, followerCount, followingCount, followsYou, isBlocked] = await Promise.all([
       Promise.all([postRepo.sumScoreByAuthor(user.id), commentRepo.sumScoreByAuthor(user.id)]).then(([posts, comments]) => posts + comments),
       followRepo.countFollowers(user.id),
       followRepo.countFollowing(user.id),
       viewerId ? followRepo.isFollowing(user.id, viewerId) : false,
+      viewerId ? blockRepo.isBlocked(viewerId, user.id) : false,
     ]);
-    return { ...toPublicUser(user), karma, cakeDay: user.createdAt, followerCount, followingCount, followsYou };
+    return {
+      ...toPublicUser(user),
+      karma,
+      cakeDay: user.createdAt,
+      followerCount,
+      followingCount,
+      followsYou,
+      isBlocked,
+      online: isUserOnline(user.id),
+    };
   },
 
   async updateMe(userId, patch) {
