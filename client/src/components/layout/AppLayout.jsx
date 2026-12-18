@@ -28,9 +28,10 @@ export default function AppLayout() {
 
       {pinned && <div onClick={() => setPinned(false)} className="fixed inset-0 top-14 z-20 bg-black/50 lg:hidden" />}
 
-      {/* One wrapper owns the hover events, so moving between the rail, the sidebar and the edge button never flickers. */}
-      <div onMouseEnter={() => setHovering(true)} onMouseLeave={() => setHovering(false)}>
+      {/* Hovering the sidebar rail peeks it open; the toggle button stays outside onMouseEnter so it never jumps away from the cursor. */}
+      <div onMouseLeave={() => setHovering(false)}>
         <div
+          onMouseEnter={() => setHovering(true)}
           className={`fixed bottom-0 left-0 top-14 z-30 overflow-hidden border-r border-line bg-app transition-[width,transform] duration-150 ${
             expanded ? 'w-[270px]' : 'w-12'
           } ${pinned ? '' : 'max-lg:-translate-x-full'} ${expanded && !pinned ? 'shadow-2xl' : ''}`}
@@ -38,7 +39,12 @@ export default function AppLayout() {
           <Sidebar visible={expanded} />
         </div>
         <button
-          onClick={() => setPinned((p) => !p)}
+          onClick={() =>
+            setPinned((p) => {
+              if (p) setHovering(false);
+              return !p;
+            })
+          }
           style={{ left: expanded ? 270 : 48 }}
           className="fixed top-[68px] z-40 hidden h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full border border-line bg-app transition-[left] duration-150 hover:bg-hover lg:flex"
           aria-label={pinned ? 'Collapse sidebar' : 'Pin sidebar'}

@@ -5,11 +5,30 @@ import { api, getErrorMessage } from '../api/client';
 import RequireAuth from '../components/auth/RequireAuth';
 import Avatar from '../components/ui/Avatar';
 import ImageUploadField from '../components/ui/ImageUploadField';
+import PasswordInput from '../components/ui/PasswordInput';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { timeAgo } from '../utils/format';
 
 const input = 'w-full rounded-2xl border border-line bg-transparent px-4 text-sm outline-none placeholder:text-muted focus:border-link';
+
+const SECURITY_EVENT_LABELS = {
+  'session.created': 'Signed in (new session)',
+  'session.revoked': 'Session revoked',
+  'session.reuse_detected': 'Suspicious token reuse detected',
+  'auth.register': 'Account created',
+  'auth.login': 'Signed in',
+  'auth.login_failed': 'Failed sign-in attempt',
+  'auth.login_locked': 'Account temporarily locked',
+  'auth.logout': 'Signed out',
+  'auth.logout_all': 'Signed out of all devices',
+  'auth.email_verified': 'Email verified',
+  'auth.verification_resent': 'Verification email resent',
+  'auth.password_changed': 'Password changed',
+  'auth.password_reset_requested': 'Password reset requested',
+  'auth.password_reset_completed': 'Password reset completed',
+  'auth.oauth_google': 'Signed in with Google',
+};
 
 function ProfileForm() {
   const { user, setUser, logout } = useAuth();
@@ -123,15 +142,37 @@ function ProfileForm() {
 
       <div className="rounded-2xl bg-card p-6 ring-1 ring-line">
         <h2 className="text-lg font-semibold">Change password</h2>
-        <div className="mt-4 space-y-3">
-          <input type="password" value={pw.currentPassword} onChange={(e) => setPw((p) => ({ ...p, currentPassword: e.target.value }))} placeholder="Current password" className={`${input} h-11`} />
-          <input type="password" value={pw.newPassword} onChange={(e) => setPw((p) => ({ ...p, newPassword: e.target.value }))} placeholder="New password (8+ chars, upper/lower/number)" className={`${input} h-11`} />
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (pw.currentPassword && pw.newPassword && !changePassword.isPending) changePassword.mutate();
+          }}
+          className="mt-4 space-y-3"
+        >
+          <PasswordInput
+            id="current-password"
+            name="currentPassword"
+            autoComplete="current-password"
+            value={pw.currentPassword}
+            onChange={(e) => setPw((p) => ({ ...p, currentPassword: e.target.value }))}
+            placeholder="Current password"
+            className={`${input} h-11`}
+          />
+          <PasswordInput
+            id="new-password"
+            name="newPassword"
+            autoComplete="new-password"
+            value={pw.newPassword}
+            onChange={(e) => setPw((p) => ({ ...p, newPassword: e.target.value }))}
+            placeholder="New password (8+ chars, upper/lower/number)"
+            className={`${input} h-11`}
+          />
           <div className="flex justify-end">
-            <button onClick={() => changePassword.mutate()} disabled={!pw.currentPassword || !pw.newPassword || changePassword.isPending} className="h-9 rounded-full bg-btn px-5 text-sm font-semibold text-white disabled:opacity-40">
+            <button type="submit" disabled={!pw.currentPassword || !pw.newPassword || changePassword.isPending} className="h-9 rounded-full bg-btn px-5 text-sm font-semibold text-white disabled:opacity-40">
               Update password
             </button>
           </div>
-        </div>
+        </form>
       </div>
 
       <div className="rounded-2xl bg-card p-6 ring-1 ring-line">
@@ -177,7 +218,7 @@ function ProfileForm() {
           {securityEvents.data?.slice(0, 10).map((ev) => (
             <div key={ev.id} className="flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-xs hover:bg-hover">
               <div>
-                <span className="font-medium">{ev.event}</span>
+                <span className="font-medium">{SECURITY_EVENT_LABELS[ev.event] ?? ev.event}</span>
                 {ev.suspicious && <span className="ml-2 rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-semibold text-red-500">Suspicious</span>}
                 <div className="text-muted">{ev.ip} • {timeAgo(ev.createdAt)}</div>
               </div>

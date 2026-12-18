@@ -296,6 +296,11 @@ export const authService = {
     const updated = await userRepo.incrementTokenVersion(user.id);
     await sessionRepo.revokeAllForUser(user.id);
     await securityLogService.record({ event: 'auth.password_changed', userId: user.id, ip: meta.ip, userAgent: meta.userAgent });
+    await emailService.send({
+      to: user.email,
+      subject: 'Your Reddit Clone password was changed',
+      text: 'Your Reddit Clone account password was just changed. If this was not you, reset your password immediately.',
+    });
     return issueSession(updated, meta);
   },
 

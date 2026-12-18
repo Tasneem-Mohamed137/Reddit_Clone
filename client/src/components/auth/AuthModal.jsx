@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useDebounce } from '../../hooks/useDebounce';
 import { Snoo } from '../ui/Logo';
+import PasswordInput from '../ui/PasswordInput';
 
 const USERNAME_RE = /^[A-Za-z0-9_-]{3,20}$/;
 const inputClass = 'h-12 w-full rounded-full bg-input px-5 text-sm outline-none placeholder:text-muted focus:ring-1 focus:ring-link';
@@ -132,7 +133,7 @@ export default function AuthModal() {
                   <UsernameStatus username={form.username} />
                 </>
               )}
-              <input className={inputClass} type="password" placeholder="Password" value={form.password} onChange={set('password')} required />
+              <PasswordInput className={inputClass} placeholder="Password" value={form.password} onChange={set('password')} required />
             </>
           )}
 

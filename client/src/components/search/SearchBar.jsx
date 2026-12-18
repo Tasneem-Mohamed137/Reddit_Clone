@@ -74,10 +74,17 @@ export default function SearchBar() {
             </Link>
           ))}
           {!hasResults && !communities.isFetching && (
-            <div className="flex items-center gap-2 px-4 py-3 text-sm text-muted">
-              <Snoo size={20} /> No results for "{q}"
+            <div className="flex items-center gap-2 px-4 py-2 text-xs text-muted">
+              <Snoo size={18} /> No matching communities or people
             </div>
           )}
+          <Link
+            to={`/search?q=${encodeURIComponent(q)}&type=posts`}
+            onClick={() => setOpen(false)}
+            className="flex items-center gap-2 border-t border-line px-4 py-2.5 text-sm font-medium text-link hover:bg-hover"
+          >
+            <Search size={16} /> Search posts for &ldquo;{q}&rdquo;
+          </Link>
         </div>
       )}
     </div>
