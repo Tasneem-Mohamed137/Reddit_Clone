@@ -36,7 +36,11 @@ export function ChatProvider({ children }) {
   useEffect(() => {
     if (!user) {
       setOpen(false);
+      setMode('empty');
+      setChatId(null);
       setTypingUsers({});
+      setStreamingMessages({});
+      setWsConnected(false);
       return undefined;
     }
 
@@ -64,7 +68,12 @@ export function ChatProvider({ children }) {
       };
 
       socket.onmessage = (event) => {
-        const data = JSON.parse(event.data);
+        let data;
+        try {
+          data = JSON.parse(event.data);
+        } catch {
+          return;
+        }
         if (data.type === 'notification') {
           queryClient.invalidateQueries({ queryKey: ['notifications'] });
           if (
@@ -126,7 +135,10 @@ export function ChatProvider({ children }) {
               participants: c.participants.map((p) => (p.id === data.userId ? { ...p, online: data.online } : p)),
             })),
           );
-          queryClient.invalidateQueries({ queryKey: ['social'] });
+          queryClient.setQueriesData({ queryKey: ['social'] }, (old) => {
+            if (!Array.isArray(old)) return old;
+            return old.map((u) => (u.id === data.userId ? { ...u, online: data.online } : u));
+          });
         }
       };
 

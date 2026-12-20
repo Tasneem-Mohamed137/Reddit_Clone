@@ -55,6 +55,10 @@ export const userService = {
     );
 
     return comments
+      .filter((c) => {
+        const post = posts.get(c.postId);
+        return post && communities.has(post.communityId);
+      })
       .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
       .map((c) => {
         const post = posts.get(c.postId);

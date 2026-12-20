@@ -64,10 +64,16 @@ export const notificationService = {
     );
 
     const items = rows
-      // Hide notifications whose post was deleted in the meantime (except types that don't need the live post).
-      .filter((n) => actors.has(n.actorId) && (NO_POST_REQUIRED_TYPES.has(n.type) || posts.has(n.postId)))
+      // Hide notifications whose post or community was deleted in the meantime (except types that don't need the live post).
+      .filter((n) => {
+        if (!actors.has(n.actorId)) return false;
+        if (NO_POST_REQUIRED_TYPES.has(n.type)) return true;
+        const post = posts.get(n.postId);
+        return Boolean(post && communities.has(post.communityId));
+      })
       .map((n) => {
         const post = posts.get(n.postId);
+        const community = post ? communities.get(post.communityId) : null;
         return {
           id: n.id,
           type: n.type,
@@ -76,7 +82,7 @@ export const notificationService = {
           meta: n.meta ?? null,
           createdAt: n.createdAt,
           actor: toPublicUser(actors.get(n.actorId)),
-          post: post ? { id: post.id, title: post.title, communityName: communities.get(post.communityId).name } : null,
+          post: post && community ? { id: post.id, title: post.title, communityName: community.name } : null,
         };
       });
 

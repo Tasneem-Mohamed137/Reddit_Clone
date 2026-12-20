@@ -78,7 +78,9 @@ const hydrate = async (posts, viewerId) => {
       commentCount: post.commentCount,
       createdAt: post.createdAt,
       edited: post.updatedAt !== post.createdAt,
-      community: { id: community.id, name: community.name, iconUrl: community.iconUrl },
+      community: community
+        ? { id: community.id, name: community.name, iconUrl: community.iconUrl }
+        : null,
       author: author
         ? { username: author.username, displayName: author.displayName, avatarUrl: author.avatarUrl }
         : null,

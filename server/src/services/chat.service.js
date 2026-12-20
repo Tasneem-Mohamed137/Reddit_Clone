@@ -192,7 +192,9 @@ export const chatService = {
     if (chat.participantIds.length <= 2) throw AppError.badRequest('Only group chats can be renamed', 'NOT_A_GROUP');
     const updated = await chatRepo.renameChat(chatId, name || null);
     const hydrated = (await hydrate([updated], userId))[0];
-    publish(updated.participantIds, { type: 'chat.updated', chatId, chat: hydrated });
+    // Omit viewer-specific unreadCount from the shared broadcast event.
+    const { unreadCount: _ignored, ...sharedChat } = hydrated;
+    publish(updated.participantIds, { type: 'chat.updated', chatId, chat: sharedChat });
     return hydrated;
   },
 
@@ -212,7 +214,9 @@ export const chatService = {
 
     const updated = await chatRepo.addMembers(chatId, users.map((u) => u.id));
     const hydrated = (await hydrate([updated], userId))[0];
-    publish(updated.participantIds, { type: 'chat.updated', chatId, chat: hydrated });
+    // Omit viewer-specific unreadCount from the shared broadcast event.
+    const { unreadCount: _ignored, ...sharedChat } = hydrated;
+    publish(updated.participantIds, { type: 'chat.updated', chatId, chat: sharedChat });
     return hydrated;
   },
 

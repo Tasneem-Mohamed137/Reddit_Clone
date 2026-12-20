@@ -1,6 +1,6 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from '../api/client';
+import { api, setAuthExpiredHandler } from '../api/client';
 
 const AuthContext = createContext(null);
 
@@ -25,10 +25,19 @@ export function AuthProvider({ children }) {
   });
 
   // Personalised data (votes, joined communities) belongs to the previous user, so drop it all.
-  const setSession = (nextUser) => {
-    queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' });
-    queryClient.setQueryData(['me'], nextUser);
-  };
+  const setSession = useCallback(
+    (nextUser) => {
+      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' });
+      queryClient.setQueryData(['me'], nextUser);
+    },
+    [queryClient],
+  );
+
+  // If a silent token refresh fails, clear the cached session so the UI reflects logged-out state.
+  useEffect(() => {
+    setAuthExpiredHandler(() => setSession(null));
+    return () => setAuthExpiredHandler(null);
+  }, [setSession]);
 
   const login = async (body) => {
     const { data } = await api.post('/auth/login', body);

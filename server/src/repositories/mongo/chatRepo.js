@@ -88,47 +88,51 @@ export const chatRepo = {
   },
 
   async addMembers(chatId, newUserIds) {
-    const chat = await Chat.findById(chatId).lean();
-    if (!chat) return null;
-    const existing = new Set(chat.members.map((m) => m.userId));
-    const toAdd = [...new Set(newUserIds)].filter((id) => !existing.has(id));
-    if (toAdd.length === 0) return toChat(chat);
-    const updatedMembers = [...chat.members, ...toAdd.map((userId) => ({ userId, readAt: null }))];
-    const memberKey = memberKeyOf(updatedMembers.map((m) => m.userId));
+    const run = (forceGroupKey = false) =>
+      withTransaction(async (session) => {
+        const chat = await Chat.findById(chatId).session(session).lean();
+        if (!chat) return null;
+        const existing = new Set(chat.members.map((m) => m.userId));
+        const toAdd = [...new Set(newUserIds)].filter((id) => !existing.has(id));
+        if (toAdd.length === 0) return toChat(chat);
+        const updatedMembers = [...chat.members, ...toAdd.map((userId) => ({ userId, readAt: null }))];
+        const rawKey = memberKeyOf(updatedMembers.map((m) => m.userId));
+        const conflict =
+          forceGroupKey || (await Chat.exists({ memberKey: rawKey, _id: { $ne: chatId } }).session(session));
+        const memberKey = conflict ? `group:${chatId}` : rawKey;
+        return toChat(
+          await Chat.findByIdAndUpdate(chatId, { $set: { members: updatedMembers, memberKey } }, { new: true, session }).lean(),
+        );
+      });
+
     try {
-      return toChat(
-        await Chat.findByIdAndUpdate(chatId, { $set: { members: updatedMembers, memberKey } }, { new: true }).lean(),
-      );
+      return await run(false);
     } catch (err) {
       if (!isDuplicateKey(err)) throw err;
-      return toChat(
-        await Chat.findByIdAndUpdate(
-          chatId,
-          { $set: { members: updatedMembers, memberKey: `group:${chatId}` } },
-          { new: true },
-        ).lean(),
-      );
+      return run(true);
     }
   },
 
   async removeMember(chatId, userId) {
-    const chat = await Chat.findById(chatId).lean();
-    if (!chat) return null;
-    const updatedMembers = chat.members.filter((m) => m.userId !== userId);
-    const memberKey = memberKeyOf(updatedMembers.map((m) => m.userId));
+    const run = (forceGroupKey = false) =>
+      withTransaction(async (session) => {
+        const chat = await Chat.findById(chatId).session(session).lean();
+        if (!chat) return null;
+        const updatedMembers = chat.members.filter((m) => m.userId !== userId);
+        const rawKey = memberKeyOf(updatedMembers.map((m) => m.userId));
+        const conflict =
+          forceGroupKey || (await Chat.exists({ memberKey: rawKey, _id: { $ne: chatId } }).session(session));
+        const memberKey = conflict ? `group:${chatId}` : rawKey;
+        return toChat(
+          await Chat.findByIdAndUpdate(chatId, { $set: { members: updatedMembers, memberKey } }, { new: true, session }).lean(),
+        );
+      });
+
     try {
-      return toChat(
-        await Chat.findByIdAndUpdate(chatId, { $set: { members: updatedMembers, memberKey } }, { new: true }).lean(),
-      );
+      return await run(false);
     } catch (err) {
       if (!isDuplicateKey(err)) throw err;
-      return toChat(
-        await Chat.findByIdAndUpdate(
-          chatId,
-          { $set: { members: updatedMembers, memberKey: `group:${chatId}` } },
-          { new: true },
-        ).lean(),
-      );
+      return run(true);
     }
   },
 
@@ -164,7 +168,7 @@ export const chatRepo = {
       createdAt: { $gt: c.members.find((m) => m.userId === userId)?.readAt ?? new Date(0) },
     }));
     const rows = await Message.aggregate([
-      { $match: { senderId: { $ne: userId }, $or: perChat } },
+      { $match: { senderId: { $ne: userId }, deleted: { $ne: true }, $or: perChat } },
       { $group: { _id: '$chatId', count: { $sum: 1 } } },
     ]);
     return Object.fromEntries(rows.map((row) => [row._id, row.count]));

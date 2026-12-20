@@ -5,13 +5,31 @@ import { findPostOrThrow } from './post.service.js';
 
 // postId -> { summary, updatedAt }. A post edit changes updatedAt, which invalidates the entry.
 // Only REAL summaries are cached, so adding an API key takes effect immediately.
+// Bounded LRU cache so memory cannot grow indefinitely.
+const MAX_CACHE_ENTRIES = 500;
 const cache = new Map();
+
+const getCached = (postId) => {
+  const entry = cache.get(postId);
+  if (!entry) return undefined;
+  cache.delete(postId);
+  cache.set(postId, entry);
+  return entry;
+};
+
+const setCached = (postId, entry) => {
+  cache.delete(postId);
+  cache.set(postId, entry);
+  if (cache.size > MAX_CACHE_ENTRIES) {
+    cache.delete(cache.keys().next().value);
+  }
+};
 
 const REQUEST_TIMEOUT_MS = 15_000;
 
 // If the chosen model is overloaded (503), out of quota (429), missing (404) or failing (500),
 // the next model is tried before giving up. Any other error (bad key, blocked post) stops right away.
-const GEMINI_FALLBACKS = ['gemini-flash-lite-latest', 'gemini-3.8-flash'];
+const GEMINI_FALLBACKS = ['gemini-2.5-flash', 'gemini-flash-lite-latest'];
 const TRY_NEXT_MODEL = new Set([404, 429, 500, 503]);
 
 const buildPrompt = (post, comments) =>
@@ -100,7 +118,7 @@ const providers = {
     const data = await post(
       'https://api.anthropic.com/v1/messages',
       { 'x-api-key': env.ai.apiKey, 'anthropic-version': '2023-06-01' },
-      { model: env.ai.model || 'claude-sonnet-5-5', max_tokens: 300, messages: [{ role: 'user', content: prompt }] },
+      { model: env.ai.model || 'claude-sonnet-4-20250514', max_tokens: 300, messages: [{ role: 'user', content: prompt }] },
     );
     return data.content?.[0]?.text;
   },
@@ -114,7 +132,7 @@ const mockSummary = (p) =>
 export const aiService = {
   async summarize(postId) {
     const target = await findPostOrThrow(postId);
-    const cached = cache.get(postId);
+    const cached = getCached(postId);
     if (cached && cached.updatedAt === target.updatedAt) return { summary: cached.summary, cached: true };
 
     if (!isRealAiConfigured()) return { summary: mockSummary(target), cached: false };
@@ -123,7 +141,7 @@ export const aiService = {
     const summary = (await providers[env.ai.provider](buildPrompt(target, comments)))?.trim();
     if (!summary) throw new AppError(502, 'AI_PROVIDER_ERROR', 'The AI provider returned an empty summary');
 
-    cache.set(postId, { summary, updatedAt: target.updatedAt });
+    setCached(postId, { summary, updatedAt: target.updatedAt });
     return { summary, cached: false };
   },
 };

@@ -49,13 +49,26 @@ export const postActionService = {
   async listReports(userId, communityName) {
     const community = await findCommunityOrThrow(communityName);
     await requireModerator(community.id, userId, 'Only moderators can see reports');
-    const { items } = await postRepo.list({ communityIds: [community.id], sort: 'new', limit: 200 });
-    const reports = await userPostRepo.listReportsFor(items.map((p) => p.id));
-    return items
-      .filter((p) => reports.some((r) => r.postId === p.id))
+    const reportedIds = await userPostRepo.listReportedPostIds();
+    if (reportedIds.length === 0) return [];
+
+    const posts = (await postRepo.findByIds(reportedIds))
+      .filter((p) => p.communityId === community.id)
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    if (posts.length === 0) return [];
+
+    const reports = await userPostRepo.listReportsFor(posts.map((p) => p.id));
+    const reportsByPost = new Map();
+    for (const r of reports) {
+      if (!reportsByPost.has(r.postId)) reportsByPost.set(r.postId, []);
+      reportsByPost.get(r.postId).push({ reason: r.reason, createdAt: r.createdAt });
+    }
+
+    return posts
+      .filter((p) => reportsByPost.has(p.id))
       .map((p) => ({
         post: { id: p.id, title: p.title },
-        reports: reports.filter((r) => r.postId === p.id).map((r) => ({ reason: r.reason, createdAt: r.createdAt })),
+        reports: reportsByPost.get(p.id),
       }));
   },
 };

@@ -49,7 +49,38 @@ export const commentService = {
     await findPostOrThrow(postId);
     const blockedSet = viewerId ? new Set(await blockRepo.listMutuallyBlockedIds(viewerId)) : null;
     const allComments = await commentRepo.listByPost(postId);
-    const comments = blockedSet ? allComments.filter((c) => !c.authorId || !blockedSet.has(c.authorId)) : allComments;
+    let comments = allComments;
+    if (blockedSet && blockedSet.size > 0) {
+      const childrenByParent = new Map();
+      for (const c of allComments) {
+        if (!c.parentId) continue;
+        if (!childrenByParent.has(c.parentId)) childrenByParent.set(c.parentId, []);
+        childrenByParent.get(c.parentId).push(c);
+      }
+      const isBlocked = (c) => Boolean(c.authorId && blockedSet.has(c.authorId));
+      const memo = new Map();
+      const hasVisibleDescendant = (id) => {
+        if (memo.has(id)) return memo.get(id);
+        let found = false;
+        for (const child of childrenByParent.get(id) ?? []) {
+          if (!isBlocked(child) || hasVisibleDescendant(child.id)) {
+            found = true;
+            break;
+          }
+        }
+        memo.set(id, found);
+        return found;
+      };
+      // Drop blocked leaf comments, but keep blocked parents that have visible replies as placeholders
+      // so the client does not orphan those replies into top-level comments.
+      comments = allComments
+        .filter((c) => !isBlocked(c) || hasVisibleDescendant(c.id))
+        .map((c) =>
+          isBlocked(c)
+            ? { ...c, authorId: null, body: '[comment unavailable]', deleted: true, score: 0, editedAt: null }
+            : c,
+        );
+    }
 
     const replyCount = new Map();
     for (const c of comments) if (c.parentId) replyCount.set(c.parentId, (replyCount.get(c.parentId) ?? 0) + 1);

@@ -3,6 +3,11 @@ import axios from 'axios';
 export const api = axios.create({ baseURL: '/api/v1', withCredentials: true });
 
 let refreshPromise = null;
+let onAuthExpired = null;
+
+export const setAuthExpiredHandler = (handler) => {
+  onAuthExpired = handler;
+};
 
 api.interceptors.response.use(
   (res) => res,
@@ -26,6 +31,7 @@ api.interceptors.response.use(
         await refreshPromise;
         return api(original);
       } catch {
+        onAuthExpired?.();
         return Promise.reject(err);
       }
     }

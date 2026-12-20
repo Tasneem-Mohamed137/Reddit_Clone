@@ -40,6 +40,9 @@ export const userPostRepo = {
       throw err;
     }
   },
+  async listReportedPostIds() {
+    return Report.distinct('postId');
+  },
   async listReportsFor(postIds) {
     return toRecords(await Report.find({ postId: { $in: postIds } }).lean());
   },
