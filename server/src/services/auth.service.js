@@ -134,6 +134,9 @@ export const authService = {
     const user = await userRepo.create({ email, username, passwordHash, passwordSalt, emailVerified: false });
     await sendVerificationEmail(user);
     await securityLogService.record({ event: 'auth.register', userId: user.id, ip: meta.ip, userAgent: meta.userAgent });
+    if (env.requireVerifiedEmail) {
+      return { user: toSelf(user), token: null, refreshToken: null, requiresVerification: true };
+    }
     return issueSession(user, meta);
   },
 
@@ -172,6 +175,17 @@ export const authService = {
         });
       }
       throw new AppError(401, 'INVALID_CREDENTIALS', 'Incorrect username/email or password');
+    }
+
+    if (env.requireVerifiedEmail && !user.emailVerified) {
+      await securityLogService.record({
+        event: 'auth.login_unverified',
+        userId: user.id,
+        ip: meta.ip,
+        userAgent: meta.userAgent,
+        success: false,
+      });
+      throw AppError.forbidden('Please verify your email address before logging in. Check your inbox for the verification link.', 'EMAIL_NOT_VERIFIED');
     }
 
     if ((user.failedLoginAttempts ?? 0) > 0 || user.lockUntil) {

@@ -6,7 +6,12 @@ import { useSuggestions } from '../../hooks/useSocial';
 import PersonRow from '../people/PersonRow';
 import Avatar from '../ui/Avatar';
 
-const FOOTER_LINKS = ['Reddit Rules', 'Privacy Policy', 'User Agreement', 'Accessibility'];
+const FOOTER_LINKS = [
+  { label: 'Reddit Rules', to: '/info/rules' },
+  { label: 'Privacy Policy', to: '/info/privacy' },
+  { label: 'User Agreement', to: '/info/terms' },
+  { label: 'Accessibility', to: '/info/accessibility' },
+];
 
 function PeopleYouMayKnow() {
   const { user } = useAuth();
@@ -49,7 +54,7 @@ export default function RightSidebar({ slotRef }) {
               <Avatar name={c.name} src={c.iconUrl} size={32} />
               <div>
                 <div className="text-sm font-medium">r/{c.name}</div>
-                <div className="text-xs text-muted">{c.memberCount} members</div>
+                <div className="text-xs text-muted">{c.memberCount} {c.memberCount === 1 ? 'member' : 'members'}</div>
               </div>
             </Link>
           ))}
@@ -57,8 +62,8 @@ export default function RightSidebar({ slotRef }) {
 
         <footer className="rounded-2xl p-4 text-xs text-muted ring-1 ring-line">
           <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1">
-            {FOOTER_LINKS.map((label) => (
-              <span key={label} className="cursor-pointer hover:underline">{label}</span>
+            {FOOTER_LINKS.map(({ label, to }) => (
+              <Link key={label} to={to} className="hover:underline">{label}</Link>
             ))}
           </div>
           Reddit, Inc. © 2026. All rights reserved.

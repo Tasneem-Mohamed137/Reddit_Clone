@@ -26,6 +26,14 @@ erDiagram
   POSTS ||--o{ SAVES : "saved in"
   POSTS ||--o{ HIDES : "hidden in"
   POSTS ||--o{ REPORTS : "reported in"
+  USERS ||--o{ BLOCKS : "blocks (blocker)"
+  USERS ||--o{ BLOCKS : "is blocked (blocked)"
+  USERS ||--o{ DISMISSED_SUGGESTIONS : "dismisses"
+  USERS ||--o{ DISMISSED_SUGGESTIONS : "is dismissed"
+  USERS ||--o{ REFRESH_TOKENS : owns
+  USERS ||--o{ SECURITY_LOGS : generates
+  COMMUNITIES ||--o{ COMMUNITY_BANS : enforces
+  USERS ||--o{ COMMUNITY_BANS : "is banned"
 
   USERS {
     string id PK
@@ -142,6 +150,55 @@ erDiagram
     string reason
     datetime created_at
   }
+  BLOCKS {
+    string id PK
+    string blocker_id FK
+    string blocked_id FK
+    datetime created_at
+  }
+  DISMISSED_SUGGESTIONS {
+    string id PK
+    string user_id FK
+    string dismissed_user_id FK
+    datetime created_at
+  }
+  REFRESH_TOKENS {
+    string id PK
+    string user_id FK
+    string family_id
+    string token_hash
+    string user_agent
+    string browser
+    string os
+    string device
+    string ip
+    datetime expires_at
+    datetime revoked_at "null = active"
+    datetime last_used_at
+    datetime last_refresh_at
+    datetime created_at
+  }
+  SECURITY_LOGS {
+    string id PK
+    string event
+    string user_id FK "nullable"
+    string ip
+    string user_agent
+    string resource_id
+    boolean success
+    boolean suspicious
+    object meta
+    datetime created_at
+  }
+  COMMUNITY_BANS {
+    string id PK
+    string community_id FK
+    string user_id FK
+    string banned_by FK
+    string reason
+    datetime expires_at "null = permanent"
+    datetime created_at
+  }
 ```
 
 ## Relations
@@ -155,6 +212,11 @@ erDiagram
 - **comment_votes**: one row per (user, comment), same atomic design as votes.
 - **notifications**: one row per event for the receiver; `read_at = null` means unread.
 - **saves / hides / reports**: one row per (user, post) each. Hidden posts are left out of the viewer's feeds; reports are shown to the community's moderators.
+- **blocks**: directed edge `blocker -> blocked`. Mutually hides posts, comments, follows, and chats between the two users.
+- **dismissed_suggestions**: tracks users dismissed from "People you may know" per viewer.
+- **refresh_tokens**: tracks active login sessions per user (with `family_id` for atomic refresh-token rotation and reuse detection); TTL index auto-expires rows at `expires_at`.
+- **security_logs**: audit trail of auth and moderation events (`auth.register`, `auth.login`, `session.created`, `auth.password_changed`, etc.) with 90-day TTL retention.
+- **community_bans**: records banned users per community (optional `expires_at`), blocking posting, commenting, and voting in that community.
 - **Deleting a post** removes its comments, votes, comment votes, saves, hides and reports in one transaction (MongoDB has no foreign keys or ON DELETE CASCADE).
 
 ## Indexes
@@ -176,5 +238,10 @@ erDiagram
 | `messages (chat_id, created_at DESC, id DESC)` | load the latest messages, page back in time |
 | `notifications (user_id, created_at DESC, id DESC)`, `notifications (user_id, read_at)` | notification list, unread count |
 | `saves`, `hides`, `reports (user_id, post_id)` UNIQUE + `(post_id)` | save/hide/report once; cascade delete |
+| `blocks (blocker_id, blocked_id)` UNIQUE, `(blocked_id)` | block once; fast mutual block lookups |
+| `dismissed_suggestions (user_id, dismissed_user_id)` UNIQUE | dismiss a suggestion once per user |
+| `refresh_tokens (user_id, revoked_at)`, `(family_id)`, `(expires_at)` TTL | active sessions list, reuse detection, auto-expiry |
+| `security_logs (user_id, created_at DESC)`, `(event, created_at DESC)`, `(created_at)` TTL 90d | recent security activity, automatic 90-day retention |
+| `community_bans (community_id, user_id)` UNIQUE | at most one active ban record per user per community |
 
 All indexes are declared in `server/src/repositories/mongo/models.js` and created when the server starts. In MongoDB the fields use camelCase (`createdAt`, `authorId`, `hotScore`) and `id` is stored as `_id`.

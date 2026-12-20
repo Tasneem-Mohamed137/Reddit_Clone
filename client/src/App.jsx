@@ -7,6 +7,7 @@ import CreateCommunityPage from './pages/CreateCommunityPage';
 import EditCommunityPage from './pages/EditCommunityPage';
 import GoogleOAuthCallbackPage from './pages/GoogleOAuthCallbackPage';
 import HomePage from './pages/HomePage';
+import InfoPage from './pages/InfoPage';
 import NotFoundPage from './pages/NotFoundPage';
 import NotificationsPage from './pages/NotificationsPage';
 import PeoplePage from './pages/PeoplePage';
@@ -39,6 +40,7 @@ export default function App() {
           <Route path="verify-email" element={<VerifyEmailPage />} />
           <Route path="reset-password" element={<ResetPasswordPage />} />
           <Route path="oauth/google" element={<GoogleOAuthCallbackPage />} />
+          <Route path="info/:topic" element={<InfoPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>

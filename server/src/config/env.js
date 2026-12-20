@@ -17,7 +17,7 @@ export const env = {
   refreshExpiresIn: process.env.REFRESH_EXPIRES_IN ?? '30d',
   passwordPepper: text('PASSWORD_PEPPER', ''),
   bcryptRounds: Number(process.env.BCRYPT_ROUNDS ?? (process.env.NODE_ENV === 'test' ? 6 : 12)),
-  requireVerifiedEmail: process.env.REQUIRE_VERIFIED_EMAIL === 'true',
+  requireVerifiedEmail: process.env.NODE_ENV === 'test' ? false : process.env.REQUIRE_VERIFIED_EMAIL === 'true',
   oauth: {
     googleClientId: text('GOOGLE_CLIENT_ID', ''),
     googleClientSecret: text('GOOGLE_CLIENT_SECRET', ''),

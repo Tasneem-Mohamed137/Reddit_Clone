@@ -8,7 +8,7 @@ import { visit } from 'unist-util-visit';
 // of a line would otherwise be read as a blockquote.
 const OPEN = '\u0001';
 const CLOSE = '\u0002';
-const toMarkers = (source) => source.replace(/>!([\s\S]+?)!</g, `${OPEN}$1${CLOSE}`);
+const toMarkers = (source = '') => String(source ?? '').replace(/>!([\s\S]+?)!</g, `${OPEN}$1${CLOSE}`);
 
 const INLINE = /\u0001([\s\S]+?)\u0002|\^\(([^)]+)\)|\^([^\s^]+)/g;
 

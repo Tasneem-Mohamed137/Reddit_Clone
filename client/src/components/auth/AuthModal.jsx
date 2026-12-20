@@ -66,8 +66,12 @@ export default function AuthModal() {
         toast('Welcome back!');
         setForm({ identifier: '', email: '', username: '', password: '' });
       } else {
-        await register({ email: form.email, username: form.username, password: form.password });
-        toast('Account created! Check your email to verify.');
+        const result = await register({ email: form.email, username: form.username, password: form.password });
+        toast(
+          result?.requiresVerification
+            ? 'Account created! Please verify your email before logging in.'
+            : 'Account created! Check your email to verify.',
+        );
         setForm({ identifier: '', email: '', username: '', password: '' });
       }
     } catch (err) {

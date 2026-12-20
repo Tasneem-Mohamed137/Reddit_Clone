@@ -63,7 +63,7 @@ export default function SearchBar() {
               <Avatar name={c.name} src={c.iconUrl} size={28} />
               <div>
                 <div className="text-sm font-medium">r/{c.name}</div>
-                <div className="text-xs text-muted">{c.memberCount} members</div>
+                <div className="text-xs text-muted">{c.memberCount} {c.memberCount === 1 ? 'member' : 'members'}</div>
               </div>
             </Link>
           ))}

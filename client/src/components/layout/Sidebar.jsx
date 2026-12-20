@@ -36,13 +36,22 @@ function Section({ id, title, children }) {
 // `visible` is false while the sidebar is collapsed to its rail: the content is hidden but keeps its size.
 export default function Sidebar({ visible }) {
   const { user, guardLink } = useAuth();
-  const recent = useRecentCommunities();
+  const recentRaw = useRecentCommunities(user?.id);
 
   const joined = useQuery({
     queryKey: ['communities', 'joined'],
     queryFn: async () => (await api.get('/users/me/communities')).data.items,
     enabled: Boolean(user),
   });
+
+  const existing = useQuery({
+    queryKey: ['communities', 'popular'],
+    queryFn: async () => (await api.get('/communities', { params: { limit: 5 } })).data.items,
+  });
+
+  // Hide any stale localStorage entries that no longer exist on the server (e.g. after a DB reset).
+  const knownNames = existing.data && existing.data.length < 5 ? new Set(existing.data.map((c) => c.name.toLowerCase())) : null;
+  const recent = knownNames ? recentRaw.filter((c) => knownNames.has(c.name.toLowerCase())) : recentRaw;
 
   return (
     <aside className={`h-full w-[270px] overflow-y-auto p-3 ${visible ? '' : 'invisible'}`}>

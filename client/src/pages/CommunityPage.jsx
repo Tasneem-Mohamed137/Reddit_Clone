@@ -10,7 +10,7 @@ import { useCommunity } from '../hooks/useCommunity';
 import { useFeedControls } from '../hooks/useFeedControls';
 import { useMembership } from '../hooks/useMembership';
 import { useRequireAuth } from '../hooks/useRequireAuth';
-import { addRecentCommunity } from '../hooks/useRecentCommunities';
+import { addRecentCommunity, removeRecentCommunity } from '../hooks/useRecentCommunities';
 import { formatCount, formatDate } from '../utils/format';
 
 function AboutCard({ community }) {
@@ -59,15 +59,19 @@ function AboutCard({ community }) {
 export default function CommunityPage() {
   const { name } = useParams();
   const { railEl } = useOutletContext();
-  const { guardLink } = useAuth();
+  const { user, guardLink } = useAuth();
   const requireAuth = useRequireAuth();
   const controls = useFeedControls();
   const membership = useMembership();
-  const { data: community, isLoading, isError } = useCommunity(name);
+  const { data: community, isLoading, isError, error } = useCommunity(name);
 
   useEffect(() => {
-    if (community) addRecentCommunity({ name: community.name, iconUrl: community.iconUrl });
-  }, [community?.name, community?.iconUrl]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (community) addRecentCommunity({ name: community.name, iconUrl: community.iconUrl }, user?.id);
+  }, [community?.name, community?.iconUrl, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (isError && error?.response?.status === 404) removeRecentCommunity(name, user?.id);
+  }, [isError, error, name, user?.id]);
 
   if (isLoading) return <div className="skeleton h-48" />;
   if (isError) {

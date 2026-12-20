@@ -353,7 +353,7 @@ export default function ChatWindow({ chat }) {
                             ))}
                           </div>
                         )}
-                        {people.get(m.senderId)?.username === 'snoo_ai' ? <Markdown text={m.body} /> : m.body}
+                        {people.get(m.senderId)?.username === 'snoo_ai' ? <Markdown>{m.body}</Markdown> : m.body}
                       </>
                     )}
                   </div>
@@ -371,7 +371,7 @@ export default function ChatWindow({ chat }) {
         {streamingText && (
           <div className="flex flex-col items-start">
             <div className="rtl-aware max-w-[80%] rounded-2xl bg-input px-3 py-2 text-sm [overflow-wrap:anywhere]">
-              <Markdown text={streamingText} />
+              <Markdown>{streamingText}</Markdown>
             </div>
             <span className="px-2 text-[10px] text-muted">Snoo AI • streaming...</span>
           </div>

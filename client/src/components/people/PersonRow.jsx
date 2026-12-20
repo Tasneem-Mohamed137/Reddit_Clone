@@ -17,15 +17,18 @@ export default function PersonRow({ person, compact = false, onDismiss = null })
   const { user } = useAuth();
   const { messageUser } = useChat();
   const isMe = user?.username === person.username;
+  const displayName = person.displayName?.trim();
+  const label = displayName || `u/${person.username}`;
+  const subtitle = reasonOf(person) ?? person.bio;
 
   return (
     <div className="flex items-center gap-3 rounded-2xl px-2 py-2 hover:bg-hover">
       <Link to={`/user/${person.username}`} className="flex min-w-0 flex-1 items-center gap-3">
-        <Avatar name={person.username} src={person.avatarUrl} size={compact ? 32 : 40} online={Boolean(person.online)} />
+        <Avatar name={displayName || person.username} src={person.avatarUrl} size={compact ? 32 : 40} online={Boolean(person.online)} />
         <div className="min-w-0">
-          <div className="truncate text-sm font-medium">u/{person.username}</div>
-          {(reasonOf(person) ?? person.bio) && (
-            <div className="rtl-aware truncate text-xs text-muted">{reasonOf(person) ?? person.bio}</div>
+          <div className="rtl-aware truncate text-sm font-medium">{label}</div>
+          {subtitle && (
+            <div className="rtl-aware truncate text-xs text-muted">{subtitle}</div>
           )}
         </div>
       </Link>

@@ -47,8 +47,13 @@ export function AuthProvider({ children }) {
 
   const register = async (body) => {
     const { data } = await api.post('/auth/register', body);
+    if (data.requiresVerification) {
+      setModalMode('login');
+      return data;
+    }
     setSession(data.user);
     setModalMode(null);
+    return data;
   };
 
   const logout = async () => {

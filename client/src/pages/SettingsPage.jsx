@@ -142,6 +142,11 @@ function ProfileForm() {
 
       <div className="rounded-2xl bg-card p-6 ring-1 ring-line">
         <h2 className="text-lg font-semibold">Change password</h2>
+        {user.googleLinked && (
+          <p className="mt-1 text-xs text-muted">
+            Your account is connected to Google. If you signed up with Google and never set a password, log out and use &ldquo;Forgot password?&rdquo; on the sign-in screen to set one.
+          </p>
+        )}
         <form
           onSubmit={(e) => {
             e.preventDefault();

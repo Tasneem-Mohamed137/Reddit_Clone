@@ -8,7 +8,7 @@ const reqMeta = (req) => ({
 });
 
 const setAuthCookies = (res, { token, refreshToken }) => {
-  res.cookie(COOKIE_NAME, token, cookieOptions);
+  if (token) res.cookie(COOKIE_NAME, token, cookieOptions);
   if (refreshToken) res.cookie(REFRESH_COOKIE_NAME, refreshToken, refreshCookieOptions);
 };
 
@@ -16,7 +16,10 @@ export const authController = {
   async register(req, res) {
     const result = await authService.register(req.body, reqMeta(req));
     setAuthCookies(res, result);
-    res.status(201).json({ user: result.user });
+    res.status(201).json({
+      user: result.user,
+      ...(result.requiresVerification ? { requiresVerification: true } : {}),
+    });
   },
 
   async login(req, res) {
