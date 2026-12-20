@@ -12,7 +12,7 @@ export default function Avatar({ name = '?', src, size = 32, online = false }) {
   return (
     <span className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
       {showImage ? (
-        <img src={src} alt="" onError={() => setFailedSrc(src)} className="h-full w-full rounded-full object-cover" />
+        <img src={src} alt="" referrerPolicy="no-referrer" onError={() => setFailedSrc(src)} className="h-full w-full rounded-full object-cover" />
       ) : (
         <span
           className="flex h-full w-full items-center justify-center rounded-full font-semibold text-white"

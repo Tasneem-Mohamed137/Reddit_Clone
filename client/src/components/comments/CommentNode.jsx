@@ -33,6 +33,9 @@ export default function CommentNode({ comment, depth, actions, canModerate }) {
   const [showDeep, setShowDeep] = useState(false);
 
   const author = comment.author;
+  const authorName = author?.displayName?.trim();
+  const authorLabel = author ? authorName || `u/${author.username}` : '[deleted]';
+  const showHandle = Boolean(author && authorName && authorName !== author.username);
   const isAuthor = Boolean(user && author?.username === user.username);
   const canDelete = isAuthor || canModerate;
   const deepHidden = depth >= MAX_DEPTH && !showDeep && comment.children.length > 0;
@@ -45,7 +48,7 @@ export default function CommentNode({ comment, depth, actions, canModerate }) {
         <button onClick={() => setCollapsed(false)} className="flex h-6 w-6 items-center justify-center rounded-full bg-input hover:bg-line" aria-label="Expand thread">
           <Plus size={14} />
         </button>
-        <span className="font-medium text-ink">{author ? `u/${author.username}` : '[deleted]'}</span>
+        <span className="font-medium text-ink">{authorLabel}</span>
         <span>• {timeAgo(comment.createdAt)}</span>
       </div>
     );
@@ -62,7 +65,7 @@ export default function CommentNode({ comment, depth, actions, canModerate }) {
       className={`flex gap-2 rounded-xl transition-colors ${isTarget ? 'bg-brand/10 p-1.5 ring-1 ring-brand/40' : ''}`}
     >
       <div className="flex w-8 shrink-0 flex-col items-center">
-        {author ? <Avatar name={author.username} src={author.avatarUrl} size={28} /> : <div className="h-7 w-7 rounded-full bg-input" />}
+        {author ? <Avatar name={authorName || author.username} src={author.avatarUrl} size={28} /> : <div className="h-7 w-7 rounded-full bg-input" />}
         <button onClick={() => setCollapsed(true)} className="group mt-1 flex w-4 flex-1 justify-center" aria-label="Collapse thread">
           <span className="w-px bg-line group-hover:bg-muted" />
         </button>
@@ -72,7 +75,10 @@ export default function CommentNode({ comment, depth, actions, canModerate }) {
         <div className="flex items-center gap-1.5 text-xs text-muted">
           {author ? (
             <UserHover username={author.username}>
-              <Link to={`/user/${author.username}`} className="font-medium text-ink hover:underline">u/{author.username}</Link>
+              <Link to={`/user/${author.username}`} className="font-medium text-ink hover:underline">
+                {authorLabel}
+                {showHandle && <span className="ml-1 font-normal text-muted">u/{author.username}</span>}
+              </Link>
             </UserHover>
           ) : (
             <span>[deleted]</span>

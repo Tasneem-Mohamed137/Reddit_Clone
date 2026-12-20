@@ -55,6 +55,12 @@ function ProfileForm() {
     onError: (err) => toast(getErrorMessage(err), 'error'),
   });
 
+  const sendPasswordReset = useMutation({
+    mutationFn: () => api.post('/auth/forgot-password', { email: user.email }),
+    onSuccess: () => toast(`Password setup/reset link sent to ${user.email}`),
+    onError: (err) => toast(getErrorMessage(err), 'error'),
+  });
+
   const changePassword = useMutation({
     mutationFn: async () => (await api.post('/auth/change-password', pw)).data.user,
     onSuccess: (updated) => {
@@ -143,9 +149,17 @@ function ProfileForm() {
       <div className="rounded-2xl bg-card p-6 ring-1 ring-line">
         <h2 className="text-lg font-semibold">Change password</h2>
         {user.googleLinked && (
-          <p className="mt-1 text-xs text-muted">
-            Your account is connected to Google. If you signed up with Google and never set a password, log out and use &ldquo;Forgot password?&rdquo; on the sign-in screen to set one.
-          </p>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-input/60 px-3 py-2 text-xs text-muted">
+            <span>Signed in with Google and don&apos;t have a password yet? We can email you a link to set one.</span>
+            <button
+              type="button"
+              onClick={() => sendPasswordReset.mutate()}
+              disabled={sendPasswordReset.isPending}
+              className="shrink-0 rounded-full bg-btn px-3 py-1 font-semibold text-white hover:opacity-90 disabled:opacity-50"
+            >
+              {sendPasswordReset.isPending ? 'Sending...' : 'Email reset link'}
+            </button>
+          </div>
         )}
         <form
           onSubmit={(e) => {

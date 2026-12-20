@@ -11,6 +11,8 @@ export default function ImageUploadField({ label, value, onChange, previewClass 
   const toast = useToast();
   const input = useRef(null);
   const [uploading, setUploading] = useState(false);
+  const [failedSrc, setFailedSrc] = useState(null);
+  const showImage = Boolean(value) && failedSrc !== value;
 
   const pick = async (event) => {
     const file = event.target.files[0];
@@ -36,7 +38,11 @@ export default function ImageUploadField({ label, value, onChange, previewClass 
       <div className="mb-1.5 px-1 text-xs font-medium text-muted">{label}</div>
       <div className="flex items-center gap-4">
         <div className={`flex shrink-0 items-center justify-center overflow-hidden bg-input ${previewClass}`}>
-          {value ? <img src={value} alt="" className="h-full w-full object-cover" /> : <ImagePlus size={24} className="text-muted" />}
+          {showImage ? (
+            <img src={value} alt="" referrerPolicy="no-referrer" onError={() => setFailedSrc(value)} className="h-full w-full object-cover" />
+          ) : (
+            <ImagePlus size={24} className="text-muted" />
+          )}
         </div>
         <input ref={input} type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden onChange={pick} />
         <button type="button" onClick={() => input.current.click()} disabled={uploading} className="h-9 rounded-full bg-btn px-4 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
