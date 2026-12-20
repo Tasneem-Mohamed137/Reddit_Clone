@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, LogOut, Menu, MessageCircle, Moon, Plus, Settings, Sun } from 'lucide-react';
+import { ArrowLeft, Bell, LogOut, Menu, MessageCircle, Moon, Plus, Search, Settings, Sun } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useChat } from '../../context/ChatContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -73,11 +73,29 @@ export default function Navbar({ onToggleSidebar }) {
   const { togglePanel, unreadTotal } = useChat();
   const { data: unreadNotifications = 0 } = useUnreadNotifications();
   const { theme, toggleTheme } = useTheme();
+  const [mobileSearch, setMobileSearch] = useState(false);
+
+  if (mobileSearch) {
+    return (
+      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-2 border-b border-line bg-app px-2 sm:hidden">
+        <button
+          onClick={() => setMobileSearch(false)}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full hover:bg-hover"
+          aria-label="Close search"
+        >
+          <ArrowLeft size={20} />
+        </button>
+        <div className="min-w-0 flex-1">
+          <SearchBar />
+        </div>
+      </header>
+    );
+  }
 
   return (
-    <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-3 border-b border-line bg-app px-3 sm:px-4">
-      <div className="flex items-center gap-2">
-        <button onClick={onToggleSidebar} className="flex h-10 w-10 items-center justify-center rounded-full bg-input hover:bg-hover lg:hidden" aria-label="Toggle sidebar">
+    <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-2 border-b border-line bg-app px-2 sm:gap-3 sm:px-4">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <button onClick={onToggleSidebar} className="flex h-9 w-9 items-center justify-center rounded-full bg-input hover:bg-hover sm:h-10 sm:w-10 lg:hidden" aria-label="Toggle sidebar">
           <Menu size={20} />
         </button>
         <Link to="/" aria-label="Reddit home">
@@ -85,20 +103,27 @@ export default function Navbar({ onToggleSidebar }) {
         </Link>
       </div>
 
-      <div className="flex flex-1 justify-center">
+      <div className="hidden min-w-0 flex-1 justify-center sm:flex">
         <SearchBar />
       </div>
 
-      <div className="flex items-center gap-1">
-        <button onClick={togglePanel} className="relative flex h-10 w-10 items-center justify-center rounded-full hover:bg-hover" aria-label="Chats">
+      <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:ml-0 sm:gap-1">
+        <button
+          onClick={() => setMobileSearch(true)}
+          className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-hover sm:hidden"
+          aria-label="Search"
+        >
+          <Search size={20} />
+        </button>
+        <button onClick={togglePanel} className={`relative h-9 w-9 items-center justify-center rounded-full hover:bg-hover sm:h-10 sm:w-10 ${user ? 'flex' : 'hidden sm:flex'}`} aria-label="Chats">
           <MessageCircle size={20} />
           <Badge count={unreadTotal} />
         </button>
-        <Link to="/submit" onClick={guardLink} className="flex h-10 items-center gap-1.5 rounded-full px-3 hover:bg-hover" aria-label="Create post">
+        <Link to="/submit" onClick={guardLink} className={`h-9 items-center gap-1.5 rounded-full px-2 hover:bg-hover sm:h-10 sm:px-3 ${user ? 'flex' : 'hidden sm:flex'}`} aria-label="Create post">
           <Plus size={22} />
           <span className="hidden text-sm font-medium md:inline">Create</span>
         </Link>
-        <Link to="/notifications" onClick={guardLink} className="relative flex h-10 w-10 items-center justify-center rounded-full hover:bg-hover" aria-label="Notifications">
+        <Link to="/notifications" onClick={guardLink} className={`relative h-9 w-9 items-center justify-center rounded-full hover:bg-hover sm:h-10 sm:w-10 ${user ? 'flex' : 'hidden sm:flex'}`} aria-label="Notifications">
           <Bell size={20} />
           <Badge count={unreadNotifications} />
         </Link>
@@ -109,10 +134,10 @@ export default function Navbar({ onToggleSidebar }) {
           <UserMenu user={user} />
         ) : (
           <>
-            <button onClick={toggleTheme} className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-hover" aria-label="Toggle theme">
+            <button onClick={toggleTheme} className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-hover sm:h-10 sm:w-10" aria-label="Toggle theme">
               {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
             </button>
-            <button onClick={() => openAuth('login')} className="h-10 rounded-full bg-brand px-4 text-sm font-semibold text-white hover:opacity-90">
+            <button onClick={() => openAuth('login')} className="h-9 shrink-0 whitespace-nowrap rounded-full bg-brand px-3.5 text-sm font-semibold text-white hover:opacity-90 sm:h-10 sm:px-4">
               Log In
             </button>
           </>
