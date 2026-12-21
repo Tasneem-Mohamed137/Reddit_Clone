@@ -5,6 +5,7 @@ import { useToast } from '../../context/ToastContext';
 import { useRequireAuth } from '../../hooks/useRequireAuth';
 import { buildTree } from '../../utils/comments';
 import Dropdown from '../ui/Dropdown';
+import SnooLoader from '../ui/SnooLoader';
 import CommentForm from './CommentForm';
 import CommentNode from './CommentNode';
 
@@ -71,7 +72,7 @@ export default function CommentSection({ postId, canModerate }) {
         <Dropdown label={SORTS.find((s) => s.value === sort).label} items={SORTS} onSelect={setSort} />
       </div>
 
-      {isLoading && Array.from({ length: 3 }, (_, i) => <div key={i} className="skeleton mb-3 h-16" />)}
+      {isLoading && <SnooLoader label="Loading comments..." size={30} compact />}
       {isError && <p className="text-sm text-danger">Could not load comments.</p>}
       {data && tree.length === 0 && (
         <p className="py-10 text-center text-muted">No comments yet. Be the first to share what you think!</p>

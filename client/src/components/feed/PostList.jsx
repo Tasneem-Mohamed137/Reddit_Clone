@@ -2,7 +2,7 @@ import { useInfinitePosts } from '../../hooks/useInfinitePosts';
 import { useInfiniteScroll } from '../../hooks/useInfiniteScroll';
 import { useFeedShortcuts } from '../../hooks/useFeedShortcuts';
 import PostCard from './PostCard';
-import PostSkeleton from './PostSkeleton';
+import SnooLoader from '../ui/SnooLoader';
 
 export default function PostList({ path, controls, params, canModerate = false, showJoin = true, empty = 'Nothing here yet.' }) {
   const { sort, range, view } = controls;
@@ -13,7 +13,7 @@ export default function PostList({ path, controls, params, canModerate = false, 
   const posts = query.data ? [...new Map(query.data.pages.flatMap((page) => page.items).map((p) => [p.id, p])).values()] : [];
   const activeId = useFeedShortcuts(posts);
 
-  if (query.isLoading) return Array.from({ length: 4 }, (_, i) => <PostSkeleton key={i} />);
+  if (query.isLoading) return <SnooLoader label="Loading feed..." />;
 
   if (query.isError) {
     return (
@@ -34,7 +34,7 @@ export default function PostList({ path, controls, params, canModerate = false, 
         <PostCard key={post.id} post={post} compact={view === 'compact'} canModerate={canModerate} showJoin={showJoin} active={post.id === activeId} />
       ))}
       <div ref={sentinel} />
-      {query.isFetchingNextPage && <PostSkeleton />}
+      {query.isFetchingNextPage && <SnooLoader label="Loading more posts..." size={28} compact />}
       {!query.hasNextPage && <p className="py-6 text-center text-xs text-muted">You&apos;ve reached the end</p>}
     </div>
   );

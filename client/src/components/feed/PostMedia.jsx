@@ -24,17 +24,25 @@ export default function PostMedia({ urls, height = 420, tags = [] }) {
   const arrow = 'absolute top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80';
 
   return (
-    <div className="relative mt-3 overflow-hidden rounded-2xl bg-black" style={{ height }}>
+    <div
+      className="relative mt-3 overflow-hidden rounded-2xl bg-black sm:h-[var(--media-h)]"
+      style={{ '--media-h': `${height}px` }}
+    >
       {!video && !broken && (
-        <img src={url} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-60 blur-2xl" />
+        <img
+          src={url}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 hidden h-full w-full scale-125 object-cover opacity-60 blur-2xl sm:block"
+        />
       )}
 
       {broken ? (
-        <div className="relative flex h-full flex-col items-center justify-center gap-2 text-sm text-muted">
+        <div className="relative flex h-48 flex-col items-center justify-center gap-2 text-sm text-muted sm:h-full">
           <ImageOff size={32} /> Could not load this {video ? 'video' : 'image'}
         </div>
       ) : video ? (
-        <video key={url} src={url} controls playsInline preload="metadata" onError={markFailed} className="relative h-full w-full object-contain" />
+        <video key={url} src={url} controls playsInline preload="metadata" onError={markFailed} className="relative max-h-[65vh] w-full object-contain sm:h-full sm:max-h-none" />
       ) : (
         <img
           key={url}
@@ -42,7 +50,7 @@ export default function PostMedia({ urls, height = 420, tags = [] }) {
           alt=""
           onError={markFailed}
           onClick={() => setLightbox(images.indexOf(url))}
-          className="relative h-full w-full cursor-zoom-in object-contain"
+          className="relative block max-h-[65vh] w-full cursor-zoom-in object-cover sm:h-full sm:max-h-none sm:object-contain"
         />
       )}
 

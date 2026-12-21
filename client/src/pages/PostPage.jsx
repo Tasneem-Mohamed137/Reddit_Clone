@@ -12,6 +12,7 @@ import RichTextEditor from '../components/post/RichTextEditor';
 import SummaryPanel from '../components/post/SummaryPanel';
 import Avatar from '../components/ui/Avatar';
 import Markdown from '../components/ui/Markdown';
+import SnooLoader from '../components/ui/SnooLoader';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useCommunity } from '../hooks/useCommunity';
@@ -56,7 +57,7 @@ export default function PostPage() {
     onError: (err) => toast(getErrorMessage(err), 'error'),
   });
 
-  if (postQuery.isLoading) return <div className="skeleton h-64" />;
+  if (postQuery.isLoading) return <SnooLoader label="Loading post..." />;
   if (postQuery.isError) {
     return (
       <div className="py-24 text-center">
@@ -82,9 +83,14 @@ export default function PostPage() {
     <>
       <article className="p-1 sm:p-3">
         <header className="flex items-center gap-2 text-xs text-muted">
-          <Link to={`/r/${post.community.name}`} className="flex h-8 w-8 items-center justify-center rounded-full bg-input hover:bg-line" aria-label="Back to community">
+          <button
+            type="button"
+            onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-input hover:bg-line"
+            aria-label="Go back"
+          >
             <ArrowLeft size={18} />
-          </Link>
+          </button>
           <Avatar name={post.community.name} src={post.community.iconUrl} size={28} />
           <div className="leading-tight">
             <CommunityHover name={post.community.name}>

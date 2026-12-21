@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Menu } from 'lucide-react';
+import MobileBottomNav from './MobileBottomNav';
 import Navbar from './Navbar';
 import RightSidebar from './RightSidebar';
 import Sidebar from './Sidebar';
@@ -53,7 +54,7 @@ export default function AppLayout() {
         </button>
       </div>
 
-      <div className={`pt-14 transition-[margin] duration-150 ${pinned ? 'lg:ml-[270px]' : 'lg:ml-12'}`}>
+      <div className={`pb-16 pt-14 transition-[margin] duration-150 sm:pb-0 ${pinned ? 'lg:ml-[270px]' : 'lg:ml-12'}`}>
         <div className="mx-auto flex max-w-[1100px] justify-center gap-6 px-3 py-4 sm:px-4">
           <main className="min-w-0 w-full max-w-[740px]">
             <Outlet context={{ railEl }} />
@@ -61,6 +62,8 @@ export default function AppLayout() {
           {!NO_RAIL.includes(pathname) && <RightSidebar slotRef={setRailEl} />}
         </div>
       </div>
+
+      <MobileBottomNav />
     </>
   );
 }
