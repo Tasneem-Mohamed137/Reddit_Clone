@@ -164,6 +164,7 @@ test('CSRF origin check, community bans, and global admin role', async () => {
   assert.equal(bansList.body.items.length, 1);
 
   await request('DELETE', '/communities/ban_sub/bans/member_user', { cookie: mod.cookie });
+  await request('POST', '/communities/ban_sub/membership', { cookie: member.cookie });
   const unbannedPost = await request('POST', '/communities/ban_sub/posts', {
     cookie: member.cookie,
     body: { title: 'Allowed again' },

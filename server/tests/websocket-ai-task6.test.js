@@ -208,6 +208,7 @@ test('Chat edit/delete, media messages, group management, and participant cap al
 
 test('Notifications: commentId deep-link, per-item read/delete, mentions, and mod removal', async () => {
   await request('POST', '/communities', { cookie: alice.cookie, body: { name: 'notif_test' } });
+  await request('POST', '/communities/notif_test/membership', { cookie: bob.cookie });
   const post = (await request('POST', '/communities/notif_test/posts', { cookie: bob.cookie, body: { title: 'Post for @carol3' } })).body.post;
   const comment = (
     await request('POST', `/posts/${post.id}/comments`, { cookie: alice.cookie, body: { body: 'Hey @carol3 check this' } })

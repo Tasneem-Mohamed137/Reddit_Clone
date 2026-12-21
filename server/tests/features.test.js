@@ -10,6 +10,7 @@ after(closeServer);
 const mod = await newUser('mod');
 const reader = await newUser('reader');
 const community = (await request('POST', '/communities', { cookie: mod.cookie, body: { name: 'features' } })).body.community;
+await request('POST', `/communities/${community.name}/membership`, { cookie: reader.cookie });
 const feedPath = `/communities/${community.name}/posts`;
 const create = (user, body) => request('POST', feedPath, { cookie: user.cookie, body });
 

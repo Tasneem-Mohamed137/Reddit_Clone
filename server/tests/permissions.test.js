@@ -9,8 +9,10 @@ const member = await newUser('member');
 const outsider = await newUser('outsider');
 
 const community = (await request('POST', '/communities', { cookie: owner.cookie, body: { name: 'permissions' } })).body.community;
-const createPost = async (user, title = 'A post') =>
-  (await request('POST', `/communities/${community.name}/posts`, { cookie: user.cookie, body: { title } })).body.post;
+const createPost = async (user, title = 'A post') => {
+  await request('POST', `/communities/${community.name}/membership`, { cookie: user.cookie });
+  return (await request('POST', `/communities/${community.name}/posts`, { cookie: user.cookie, body: { title } })).body.post;
+};
 
 test('creating a community needs login; the creator becomes the moderator', async () => {
   assert.equal((await request('POST', '/communities', { body: { name: 'anonymous' } })).status, 401);
