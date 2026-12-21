@@ -114,7 +114,7 @@ export const postService = {
       body: input.body,
       mediaUrls: input.mediaUrls,
       linkUrl,
-      tags: input.tags,
+      tags: [...new Set(input.tags)],
     });
     await notificationService.notifyMentions({
       text: `${input.title} ${input.body}`,

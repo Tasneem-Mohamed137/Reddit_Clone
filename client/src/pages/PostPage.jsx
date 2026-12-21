@@ -67,7 +67,7 @@ export default function PostPage() {
     );
   }
 
-  const tags = post.tags ?? [];
+  const tags = [...new Set(post.tags ?? [])];
   const isAuthor = Boolean(user && post.author?.username === user.username);
   const startEditing = () => {
     setDraft(post.body);

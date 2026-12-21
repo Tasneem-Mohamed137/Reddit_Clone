@@ -48,7 +48,7 @@ export default function PostCard({ post, compact = false, canModerate = false, s
   };
 
   const path = postPath(post);
-  const tags = post.tags ?? [];
+  const tags = [...new Set(post.tags ?? [])];
   // Compact rows show a small thumbnail of the first photo (videos have no thumbnail).
   const thumbnail = post.mediaUrls.find((url) => !isVideoUrl(url));
 
