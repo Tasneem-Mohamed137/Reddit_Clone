@@ -90,7 +90,7 @@ function SubmitForm() {
   const { upload, uploading } = useMediaUpload(setMedia, media.length);
   const selectedCommunity = useCommunity(community?.name);
   const membership = useMembership();
-  const notMember = Boolean(community && selectedCommunity.data && !selectedCommunity.data.isJoined);
+  const notMember = Boolean(community && selectedCommunity.data && !selectedCommunity.data.isMember);
 
   useEffect(() => {
     if (preset.data && !community) setCommunity({ name: preset.data.name, iconUrl: preset.data.iconUrl });

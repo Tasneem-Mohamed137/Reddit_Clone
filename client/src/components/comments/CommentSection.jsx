@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, CornerUpLeft } from 'lucide-react';
 import { api, getErrorMessage } from '../../api/client';
 import { useToast } from '../../context/ToastContext';
 import { useRequireAuth } from '../../hooks/useRequireAuth';
@@ -16,30 +15,18 @@ const SORTS = [
   { value: 'top', label: 'Top' },
 ];
 
-const findNode = (nodes, targetId) => {
-  for (const node of nodes) {
-    if (node.id === targetId) return node;
-    const found = findNode(node.children ?? [], targetId);
-    if (found) return found;
-  }
-  return null;
-};
-
 export default function CommentSection({ postId, canModerate }) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const requireAuth = useRequireAuth();
   const [sort, setSort] = useState('best');
   const [composing, setComposing] = useState(false);
-  const [focusId, setFocusId] = useState(null); // real-Reddit "Continue this thread" focus mode
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['comments', postId, sort],
     queryFn: async () => (await api.get(`/posts/${postId}/comments`, { params: { sort } })).data.items,
   });
   const tree = useMemo(() => buildTree(data ?? []), [data]);
-  const focusedNode = useMemo(() => (focusId ? findNode(tree, focusId) : null), [tree, focusId]);
-  const displayed = focusedNode ? [focusedNode] : tree;
 
   // Runs a request, shows an error toast on failure (and rethrows so forms keep their text),
   // then refreshes the comments and the post's comment counter.
@@ -85,46 +72,13 @@ export default function CommentSection({ postId, canModerate }) {
         <Dropdown label={SORTS.find((s) => s.value === sort).label} items={SORTS} onSelect={setSort} />
       </div>
 
-      {focusedNode && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-card px-3 py-2 text-xs">
-          <div className="flex items-center gap-2 font-medium text-ink">
-            <span>Single comment thread</span>
-          </div>
-          <div className="flex items-center gap-3">
-            {focusedNode.parentId && (
-              <button
-                type="button"
-                onClick={() => setFocusId(focusedNode.parentId)}
-                className="flex items-center gap-1 font-medium text-link hover:underline"
-              >
-                <CornerUpLeft size={13} /> Show parent
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setFocusId(null)}
-              className="flex items-center gap-1 font-medium text-link hover:underline"
-            >
-              <ArrowLeft size={13} /> View full discussion
-            </button>
-          </div>
-        </div>
-      )}
-
       {isLoading && <SnooLoader label="Loading comments..." size={30} compact />}
       {isError && <p className="text-sm text-danger">Could not load comments.</p>}
       {data && tree.length === 0 && (
         <p className="py-10 text-center text-muted">No comments yet. Be the first to share what you think!</p>
       )}
-      {displayed.map((comment) => (
-        <CommentNode
-          key={comment.id}
-          comment={comment}
-          depth={0}
-          actions={actions}
-          canModerate={canModerate}
-          onFocus={setFocusId}
-        />
+      {tree.map((comment) => (
+        <CommentNode key={comment.id} comment={comment} depth={0} actions={actions} canModerate={canModerate} />
       ))}
     </section>
   );
