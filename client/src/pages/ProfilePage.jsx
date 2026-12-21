@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ban, Cake, MessageCircle, Pencil, X } from 'lucide-react';
+import { Ban, Cake, Calendar, MessageCircle, Pencil, X } from 'lucide-react';
 import { api, getErrorMessage } from '../api/client';
 import FeedControls from '../components/feed/FeedControls';
 import PostCard from '../components/feed/PostCard';
@@ -9,6 +9,7 @@ import PostList from '../components/feed/PostList';
 import FollowButton from '../components/people/FollowButton';
 import PersonRow from '../components/people/PersonRow';
 import Avatar from '../components/ui/Avatar';
+import Markdown from '../components/ui/Markdown';
 import { useAuth } from '../context/AuthContext';
 import { useChat } from '../context/ChatContext';
 import { useToast } from '../context/ToastContext';
@@ -33,10 +34,14 @@ function CommentRows({ username, items }) {
   if (items.length === 0) return <p className="py-10 text-center text-muted">No comments yet.</p>;
   return items.map((c) => (
     <Link key={c.id} to={postUrl(c.post.communityName, c.post.id, c.post.title)} className="block rounded-2xl p-3 hover:bg-hover">
-      <div className="text-xs text-muted">
-        <span className="font-medium text-ink">u/{username}</span> commented on {c.post.title} • r/{c.post.communityName} • {timeAgo(c.createdAt)}
+      <div dir="auto" className="text-xs text-muted">
+        <bdi className="font-medium text-ink">u/{username}</bdi> commented on{' '}
+        <bdi className="font-medium text-ink/90">{c.post.title}</bdi>{' '}
+        <bdi>• r/{c.post.communityName} • {timeAgo(c.createdAt)}</bdi>
       </div>
-      <p className="rtl-aware mt-1 line-clamp-3 text-sm">{c.body}</p>
+      <div className="mt-1 line-clamp-3">
+        <Markdown className="text-sm">{c.body}</Markdown>
+      </div>
     </Link>
   ));
 }
@@ -117,6 +122,7 @@ export default function ProfilePage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['profile', username] });
       queryClient.invalidateQueries({ queryKey: ['social'] });
+      queryClient.invalidateQueries({ queryKey: ['posts'] });
       toast(profile?.isBlocked ? `Unblocked u/${username}` : `Blocked u/${username}`, 'success');
     },
     onError: (err) => toast(getErrorMessage(err), 'error'),
@@ -136,59 +142,99 @@ export default function ProfilePage() {
 
   return (
     <>
-      <section className="flex flex-wrap items-center gap-4 rounded-2xl bg-card p-4 ring-1 ring-line">
-        <Avatar name={profile.username} src={profile.avatarUrl} size={80} online={Boolean(profile.online)} />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <h1 className="rtl-aware text-2xl font-bold">{profile.displayName}</h1>
-            {profile.isBot && (
-              <span className="rounded-full bg-brand/15 px-2 py-0.5 text-[11px] font-semibold text-brand">AI</span>
-            )}
+      <section className="rounded-2xl bg-card p-4 ring-1 ring-line">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
+          <div className="flex items-start justify-between gap-3 sm:block">
+            <Avatar name={profile.username} src={profile.avatarUrl} size={76} online={Boolean(profile.online)} />
+            <div className="flex flex-wrap items-center justify-end gap-2 sm:hidden">
+              {isMe ? (
+                <Link to="/settings/profile" className="flex h-9 items-center gap-1.5 rounded-full border border-line px-4 text-sm font-semibold hover:bg-hover">
+                  <Pencil size={15} /> Edit profile
+                </Link>
+              ) : (
+                <>
+                  {!profile.isBlocked && !profile.isBot && <FollowButton username={profile.username} className="!h-9 !px-4 !text-sm" />}
+                  {!profile.isBlocked && (
+                    <button onClick={() => messageUser(profile.username)} className="flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-sm font-semibold hover:bg-hover" aria-label="Message">
+                      <MessageCircle size={15} />
+                    </button>
+                  )}
+                  {user && !profile.isBot && (
+                    <button
+                      onClick={() => toggleBlock.mutate()}
+                      disabled={toggleBlock.isPending}
+                      className="flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-sm font-semibold hover:bg-hover disabled:opacity-50"
+                      aria-label={profile.isBlocked ? 'Unblock' : 'Block'}
+                    >
+                      <Ban size={15} />
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
           </div>
-          <div className="flex items-center gap-2 text-sm text-muted">
-            u/{profile.username}
-            {profile.followsYou && <span className="rounded-full bg-input px-2 py-0.5 text-[10px] font-medium">Follows you</span>}
-          </div>
-          {profile.bio && <p className="rtl-aware mt-2 text-sm">{profile.bio}</p>}
-          <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
-            <span><b className="text-sm text-ink">{formatCount(profile.karma)}</b> karma</span>
-            <button onClick={() => setConnectionsKind('followers')} className="hover:underline">
-              <b className="text-sm text-ink">{formatCount(profile.followerCount)}</b> followers
-            </button>
-            <button onClick={() => setConnectionsKind('following')} className="hover:underline">
-              <b className="text-sm text-ink">{formatCount(profile.followingCount)}</b> following
-            </button>
-            <span className="flex items-center gap-1.5"><Cake size={14} /> Cake day: {formatDate(profile.cakeDay)}</span>
-          </div>
-        </div>
 
-        {isMe ? (
-          <Link to="/settings/profile" className="flex h-9 items-center gap-1.5 rounded-full border border-line px-4 text-sm font-semibold hover:bg-hover">
-            <Pencil size={16} /> Edit profile
-          </Link>
-        ) : (
-          <div className="flex flex-wrap items-center gap-2">
-            {!profile.isBlocked && (
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <h1 dir="auto" className="rtl-aware text-2xl font-bold leading-tight">{profile.displayName}</h1>
+              {profile.isBot && (
+                <span className="rounded-full bg-brand/15 px-2 py-0.5 text-[11px] font-semibold text-brand">AI</span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
+              <span>u/{profile.username}</span>
+              {profile.followsYou && <span className="rounded-full bg-input px-2 py-0.5 text-[10px] font-medium">Follows you</span>}
+            </div>
+            {profile.bio && <p dir="auto" className="rtl-aware mt-2 text-sm">{profile.bio}</p>}
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted">
+              <span><b className="text-sm text-ink">{formatCount(profile.karma)}</b> karma</span>
+              <button onClick={() => setConnectionsKind('followers')} className="hover:underline">
+                <b className="text-sm text-ink">{formatCount(profile.followerCount)}</b> followers
+              </button>
+              <button onClick={() => setConnectionsKind('following')} className="hover:underline">
+                <b className="text-sm text-ink">{formatCount(profile.followingCount)}</b> following
+              </button>
+              {profile.cakeDay && (
+                <span className="flex items-center gap-1.5 whitespace-nowrap">
+                  <Cake size={14} /> Cake day: {formatDate(profile.cakeDay)}
+                </span>
+              )}
+              <span className="flex items-center gap-1.5 whitespace-nowrap">
+                <Calendar size={14} /> Joined: {formatDate(profile.joinedAt ?? profile.createdAt)}
+              </span>
+            </div>
+          </div>
+
+          <div className="hidden shrink-0 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+            {isMe ? (
+              <Link to="/settings/profile" className="flex h-9 items-center gap-1.5 rounded-full border border-line px-4 text-sm font-semibold hover:bg-hover">
+                <Pencil size={16} /> Edit profile
+              </Link>
+            ) : (
               <>
-                {!profile.isBot && <FollowButton username={profile.username} className="!h-9 !px-5 !text-sm" />}
-                <button onClick={() => messageUser(profile.username)} className="flex h-9 items-center gap-1.5 rounded-full border border-line px-4 text-sm font-semibold hover:bg-hover">
-                  <MessageCircle size={16} /> Message
-                </button>
+                {!profile.isBlocked && (
+                  <>
+                    {!profile.isBot && <FollowButton username={profile.username} className="!h-9 !px-5 !text-sm" />}
+                    <button onClick={() => messageUser(profile.username)} className="flex h-9 items-center gap-1.5 rounded-full border border-line px-4 text-sm font-semibold hover:bg-hover">
+                      <MessageCircle size={16} /> Message
+                    </button>
+                  </>
+                )}
+                {user && !profile.isBot && (
+                  <button
+                    onClick={() => toggleBlock.mutate()}
+                    disabled={toggleBlock.isPending}
+                    className={`flex h-9 items-center gap-1.5 rounded-full border border-line px-4 text-sm font-semibold hover:bg-hover ${
+                      profile.isBlocked ? 'text-red-500' : 'text-muted'
+                    }`}
+                  >
+                    <Ban size={15} /> {profile.isBlocked ? 'Unblock' : 'Block'}
+                  </button>
+                )}
               </>
             )}
-            {user && !profile.isBot && (
-              <button
-                onClick={() => toggleBlock.mutate()}
-                disabled={toggleBlock.isPending}
-                className={`flex h-9 items-center gap-1.5 rounded-full border border-line px-4 text-sm font-semibold hover:bg-hover ${
-                  profile.isBlocked ? 'text-red-500' : 'text-muted'
-                }`}
-              >
-                <Ban size={15} /> {profile.isBlocked ? 'Unblock' : 'Block'}
-              </button>
-            )}
           </div>
-        )}
+        </div>
       </section>
 
       {connectionsKind && (

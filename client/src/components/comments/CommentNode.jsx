@@ -11,8 +11,9 @@ import Avatar from '../ui/Avatar';
 import Markdown from '../ui/Markdown';
 import CommentForm from './CommentForm';
 
-const MAX_DEPTH = 8; // replies below this depth are behind a "Load more replies" button
-const actionBtn = 'flex h-8 items-center gap-1.5 rounded-full px-2 text-xs font-medium text-muted hover:bg-input';
+const MAX_DEPTH_DESKTOP = 8; // replies below this depth are behind a "Continue this thread" / "Load more" button
+const MAX_INDENT_MOBILE = 3; // cap horizontal indentation on narrow phones so composers never squeeze
+const actionBtn = 'flex h-8 shrink-0 items-center gap-1 rounded-full px-2 text-xs font-medium text-muted hover:bg-input whitespace-nowrap';
 
 export default function CommentNode({ comment, depth, actions, canModerate }) {
   const { user } = useAuth();
@@ -38,7 +39,8 @@ export default function CommentNode({ comment, depth, actions, canModerate }) {
   const showHandle = Boolean(author && authorName && authorName !== author.username);
   const isAuthor = Boolean(user && author?.username === user.username);
   const canDelete = isAuthor || canModerate;
-  const deepHidden = depth >= MAX_DEPTH && !showDeep && comment.children.length > 0;
+  const deepHidden = depth >= MAX_DEPTH_DESKTOP && !showDeep && comment.children.length > 0;
+  const indentChildren = depth < MAX_INDENT_MOBILE;
   const up = comment.userVote === 1;
   const down = comment.userVote === -1;
 
@@ -58,21 +60,37 @@ export default function CommentNode({ comment, depth, actions, canModerate }) {
     if (window.confirm('Delete this comment?')) actions.remove(comment.id).catch(() => {});
   };
 
+  // Compact deleted placeholder without wasting horizontal indentation depth.
+  if (comment.deleted && comment.children.length > 0) {
+    return (
+      <div id={`comment-${comment.id}`} ref={nodeRef} className="min-w-0">
+        <div className="py-1 text-xs italic text-muted">
+          {comment.body || '[deleted]'} • {timeAgo(comment.createdAt)}
+        </div>
+        <div className="border-l border-line pl-2 sm:pl-3">
+          {comment.children.map((child) => (
+            <CommentNode key={child.id} comment={child} depth={depth} actions={actions} canModerate={canModerate} />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       id={`comment-${comment.id}`}
       ref={nodeRef}
-      className={`flex gap-2 rounded-xl transition-colors ${isTarget ? 'bg-brand/10 p-1.5 ring-1 ring-brand/40' : ''}`}
+      className={`flex min-w-0 gap-1.5 rounded-xl transition-colors sm:gap-2 ${isTarget ? 'bg-brand/10 p-1.5 ring-1 ring-brand/40' : ''}`}
     >
-      <div className="flex w-8 shrink-0 flex-col items-center">
-        {author ? <Avatar name={authorName || author.username} src={author.avatarUrl} size={28} /> : <div className="h-7 w-7 rounded-full bg-input" />}
+      <div className="flex w-6 shrink-0 flex-col items-center sm:w-8">
+        {author ? <Avatar name={authorName || author.username} src={author.avatarUrl} size={24} /> : <div className="h-6 w-6 rounded-full bg-input" />}
         <button onClick={() => setCollapsed(true)} className="group mt-1 flex w-4 flex-1 justify-center" aria-label="Collapse thread">
           <span className="w-px bg-line group-hover:bg-muted" />
         </button>
       </div>
 
-      <div className="min-w-0 flex-1 pb-3">
-        <div className="flex items-center gap-1.5 text-xs text-muted">
+      <div className="min-w-0 flex-1 pb-2.5">
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted">
           {author ? (
             <UserHover username={author.username}>
               <Link to={`/user/${author.username}`} className="font-medium text-ink hover:underline">
@@ -83,8 +101,8 @@ export default function CommentNode({ comment, depth, actions, canModerate }) {
           ) : (
             <span>[deleted]</span>
           )}
-          <span>• {timeAgo(comment.createdAt)}</span>
-          {comment.edited && <span>• edited</span>}
+          <span className="whitespace-nowrap">• {timeAgo(comment.createdAt)}</span>
+          {comment.edited && <span className="whitespace-nowrap">• edited</span>}
         </div>
 
         {editing ? (
@@ -107,7 +125,7 @@ export default function CommentNode({ comment, depth, actions, canModerate }) {
         )}
 
         {!comment.deleted && !editing && (
-          <div className="-ml-2 mt-1 flex items-center">
+          <div className="-ml-2 mt-1 flex flex-wrap items-center gap-y-0.5">
             <button onClick={() => vote(comment.id, up ? 0 : 1)} className={`${actionBtn} ${up ? '!text-brand' : ''}`} aria-label="Upvote">
               <ArrowBigUp size={18} fill={up ? 'currentColor' : 'none'} />
             </button>
@@ -147,10 +165,10 @@ export default function CommentNode({ comment, depth, actions, canModerate }) {
           </div>
         )}
 
-        <div className="mt-2">
+        <div className={`mt-2 min-w-0 ${indentChildren ? '' : '-ml-7 sm:ml-0'}`}>
           {deepHidden ? (
             <button onClick={() => setShowDeep(true)} className="text-xs font-medium text-link hover:underline">
-              Load more replies ({countDescendants(comment)})
+              Continue this thread ({countDescendants(comment)}) →
             </button>
           ) : (
             comment.children.map((child) => (

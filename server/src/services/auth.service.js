@@ -56,6 +56,7 @@ export const toPublicUser = (user) => ({
   displayName: user.displayName,
   bio: user.bio,
   avatarUrl: user.avatarUrl,
+  birthDate: user.birthDate ?? null,
   karma: user.karma,
   isBot: Boolean(user.isBot),
   createdAt: user.createdAt,
@@ -81,7 +82,7 @@ const ensureNotReusedPassword = async (user, newPassword) => {
   }
 };
 
-const issueSession = async (user, meta = {}) => {
+const issueSession = async (user, meta = {}, { logEvent = true } = {}) => {
   const sessionId = newId();
   const familyId = newId();
   const refreshToken = signRefreshToken(user.id, sessionId, user.tokenVersion ?? 0);
@@ -94,13 +95,15 @@ const issueSession = async (user, meta = {}) => {
     ip: meta.ip ?? 'unknown',
     expiresAt: new Date(Date.now() + REFRESH_TTL_MS),
   });
-  await securityLogService.record({
-    event: 'session.created',
-    userId: user.id,
-    ip: meta.ip,
-    userAgent: meta.userAgent,
-    resourceId: sessionId,
-  });
+  if (logEvent) {
+    await securityLogService.record({
+      event: 'session.created',
+      userId: user.id,
+      ip: meta.ip,
+      userAgent: meta.userAgent,
+      resourceId: sessionId,
+    });
+  }
   return {
     user: toSelf(user),
     token: signAccessToken(user.id, user.tokenVersion ?? 0),
@@ -206,7 +209,7 @@ export const authService = {
       meta: suspiciousCheck.suspicious ? { reasons: suspiciousCheck.reasons } : null,
     });
 
-    return issueSession(user, meta);
+    return issueSession(user, meta, { logEvent: false });
   },
 
   async refresh(rawRefreshToken, meta = {}) {
@@ -497,7 +500,7 @@ export const authService = {
     }
 
     await securityLogService.record({ event: 'auth.oauth_google', userId: user.id, ip: meta.ip, userAgent: meta.userAgent });
-    return issueSession(user, meta);
+    return issueSession(user, meta, { logEvent: false });
   },
 
   async getSelf(userId) {

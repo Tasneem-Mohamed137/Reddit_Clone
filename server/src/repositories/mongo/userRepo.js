@@ -3,7 +3,7 @@ import { isDuplicateKey } from './connection.js';
 import { CASE_INSENSITIVE, User } from './models.js';
 import { escapeRegex, toRecord, toRecords } from './record.js';
 
-const PROFILE_FIELDS = ['displayName', 'bio', 'avatarUrl'];
+const PROFILE_FIELDS = ['displayName', 'bio', 'avatarUrl', 'birthDate'];
 
 export const userRepo = {
   async create({

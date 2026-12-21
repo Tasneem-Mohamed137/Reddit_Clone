@@ -22,7 +22,7 @@ export default function Avatar({ name = '?', src, size = 32, online = false }) {
         </span>
       )}
       {online && (
-        <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-app bg-green-500" />
+        <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-app bg-green-500" />
       )}
     </span>
   );

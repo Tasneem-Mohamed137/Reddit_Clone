@@ -265,6 +265,9 @@ export const executeTool = async (name, args = {}, { viewerId = null } = {}) => 
 };
 
 /* ------------------------------------------------------ PROVIDER CALLS */
+const GEMINI_FALLBACKS = ['gemini-2.5-flash', 'gemini-flash-lite-latest'];
+const TRY_NEXT_MODEL = new Set([404, 429, 500, 503]);
+
 const postJson = async (url, headers, body) => {
   const response = await fetch(url, {
     method: 'POST',
@@ -274,7 +277,9 @@ const postJson = async (url, headers, body) => {
   });
   if (!response.ok) {
     const text = await response.text();
-    throw new Error(`AI provider error ${response.status}: ${text.slice(0, 200)}`);
+    const err = new Error(`AI provider error ${response.status}: ${text.slice(0, 200)}`);
+    err.providerStatus = response.status;
+    throw err;
   }
   return response.json();
 };
@@ -289,8 +294,7 @@ const emitChunks = async (text, onChunk) => {
   }
 };
 
-const runGeminiAgent = async (messages, ctx) => {
-  const model = env.ai.model || 'gemini-flash-latest';
+const runGeminiAgentWithModel = async (model, messages, ctx) => {
   const contents = messages.map((m) => ({
     role: m.role === 'assistant' ? 'model' : 'user',
     parts: [{ text: m.content }],
@@ -331,6 +335,21 @@ const runGeminiAgent = async (messages, ctx) => {
     contents.push({ role: 'user', parts: responseParts });
   }
   return 'I checked the database but reached the tool-call limit. Please try rephrasing your question.';
+};
+
+const runGeminiAgent = async (messages, ctx) => {
+  const models = [...new Set([env.ai.model || 'gemini-flash-latest', ...GEMINI_FALLBACKS])];
+  let lastError;
+  for (const model of models) {
+    try {
+      return await runGeminiAgentWithModel(model, messages, ctx);
+    } catch (err) {
+      if (!TRY_NEXT_MODEL.has(err.providerStatus)) throw err;
+      console.warn(`[ai-agent] ${model} failed (${err.providerStatus}), trying next model`);
+      lastError = err;
+    }
+  }
+  throw lastError;
 };
 
 const runOpenAiAgent = async (messages, ctx) => {
@@ -490,8 +509,10 @@ export const aiAgentService = {
       if (env.ai.provider === 'anthropic') return await runAnthropicAgent(formatted, ctx);
       return await runMockAgent(latest, ctx);
     } catch (err) {
-      console.error('[ai-agent] provider failed, falling back to local tool responder:', err.message);
-      return runMockAgent(latest, ctx);
+      console.error('[ai-agent] provider failed:', err.message);
+      const msg = "Sorry, I couldn't reach the AI provider right now. Please try again in a moment.";
+      await emitChunks(msg, ctx.onChunk);
+      return msg;
     }
   },
 };

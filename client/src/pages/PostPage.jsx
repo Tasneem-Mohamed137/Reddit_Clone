@@ -18,7 +18,7 @@ import { useToast } from '../context/ToastContext';
 import { useCommunity } from '../hooks/useCommunity';
 import { useMediaUpload } from '../hooks/useMediaUpload';
 import { useRequireAuth } from '../hooks/useRequireAuth';
-import { formatCount, hostOf, postPath, timeAgo } from '../utils/format';
+import { copyOrShareLink, formatCount, hostOf, postPath, timeAgo } from '../utils/format';
 import { CommunityHover, UserHover } from '../components/people/HoverCards';
 
 const pill = 'flex h-8 items-center gap-1.5 rounded-full bg-input px-3 text-xs font-medium hover:bg-line';
@@ -75,8 +75,9 @@ export default function PostPage() {
     setEditing(true);
   };
   const share = async () => {
-    await navigator.clipboard.writeText(`${window.location.origin}${postPath(post)}`);
-    toast('Link copied');
+    const result = await copyOrShareLink(postPath(post), post.title);
+    if (result === 'copied') toast('Link copied');
+    else if (result === 'failed') toast('Could not copy link', 'error');
   };
 
   return (
@@ -148,15 +149,15 @@ export default function PostPage() {
           </a>
         )}
 
-        <footer className="mt-4 flex flex-wrap items-center gap-2">
+        <footer className="mt-4 flex flex-nowrap items-center gap-2 overflow-x-auto pb-1">
           <VotePill post={post} />
-          <span className={pill}><MessageSquare size={16} /> {formatCount(post.commentCount)}</span>
-          <button onClick={share} className={pill}><Share2 size={16} /> Share</button>
-          <button onClick={() => requireAuth() && summarize.mutate()} disabled={summarize.isPending} className={`${pill} disabled:opacity-50`}>
+          <span className={`${pill} shrink-0`}><MessageSquare size={16} /> {formatCount(post.commentCount)}</span>
+          <button onClick={share} className={`${pill} shrink-0`}><Share2 size={16} /> Share</button>
+          <button onClick={() => requireAuth() && summarize.mutate()} disabled={summarize.isPending} className={`${pill} shrink-0 disabled:opacity-50`}>
             <Sparkles size={16} className="text-brand" /> Summarize
           </button>
           {isAuthor && !editing && (
-            <button onClick={startEditing} className={pill}>
+            <button onClick={startEditing} className={`${pill} shrink-0`}>
               <Pencil size={16} /> Edit
             </button>
           )}

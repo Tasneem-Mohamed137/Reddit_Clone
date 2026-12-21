@@ -38,6 +38,8 @@ const buildHtml = ({ subject, text, url }) => {
 </html>`;
 };
 
+const EMAIL_TIMEOUT_MS = 10_000;
+
 const getTransport = () => {
   if (customTransport) return customTransport;
   if (process.env.NODE_ENV === 'test') return null;
@@ -47,6 +49,9 @@ const getTransport = () => {
       host: env.smtp.host,
       port: env.smtp.port,
       secure: env.smtp.secure,
+      connectionTimeout: 8_000,
+      greetingTimeout: 8_000,
+      socketTimeout: 12_000,
       auth: {
         user: env.smtp.user,
         pass: env.smtp.pass,
@@ -56,16 +61,57 @@ const getTransport = () => {
   return cachedTransport;
 };
 
+const sendViaBrevo = async ({ to, subject, text, html }) => {
+  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      'api-key': env.brevo.apiKey,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({
+      sender: {
+        email: env.brevo.from,
+        name: env.brevo.fromName,
+      },
+      to: [{ email: to }],
+      subject,
+      textContent: text,
+      htmlContent: html,
+    }),
+    signal: AbortSignal.timeout(EMAIL_TIMEOUT_MS),
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    throw new Error(`Brevo API ${res.status}: ${body.slice(0, 200)}`);
+  }
+  return res.json().catch(() => ({}));
+};
+
 export const emailService = {
   setTransport(transport) {
     customTransport = transport;
   },
 
   async verifyConnection() {
+    if (customTransport) {
+      try {
+        await customTransport.verify();
+        console.log('SMTP ready');
+        return true;
+      } catch (err) {
+        console.error('[email] SMTP verify failed:', err.message);
+        return false;
+      }
+    }
+    if (process.env.NODE_ENV !== 'test' && env.brevo.apiKey && env.brevo.from) {
+      console.log(`[email] Brevo API configured (from: ${env.brevo.fromName} <${env.brevo.from}>)`);
+      return true;
+    }
     const transport = getTransport();
     if (!transport) {
       if (process.env.NODE_ENV !== 'test') {
-        console.log('[email] SMTP not configured (using console/outbox fallback)');
+        console.log('[email] No email provider configured (using console/outbox fallback)');
       }
       return false;
     }
@@ -86,12 +132,27 @@ export const emailService = {
       if (outbox.length > 50) outbox.shift();
     }
 
+    const plainText = url ? `${text}\n\n${url}` : text;
+    const html = buildHtml({ subject, text, url });
+
+    // 1. Prefer Brevo HTTP API when configured (works over HTTPS; free tier delivers to any recipient).
+    if (!customTransport && process.env.NODE_ENV !== 'test' && env.brevo.apiKey && env.brevo.from) {
+      try {
+        await sendViaBrevo({ to, subject, text: plainText, html });
+        return { ...entry, delivered: true, provider: 'brevo' };
+      } catch (err) {
+        console.error(`[email] Brevo failed for "${subject}" to ${to}:`, err.message);
+        return { ...entry, delivered: false, provider: 'brevo', error: err.message };
+      }
+    }
+
+    // 2. Fall back to SMTP transport (with strict timeouts so requests never hang forever).
     const transport = getTransport();
     if (!transport) {
       if (process.env.NODE_ENV !== 'test') {
         console.log(`[email] To: ${to} | ${subject} | ${url ?? text}`);
       }
-      return entry;
+      return { ...entry, delivered: true, provider: 'console' };
     }
 
     try {
@@ -100,15 +161,15 @@ export const emailService = {
         from,
         to,
         subject,
-        text: url ? `${text}\n\n${url}` : text,
-        html: buildHtml({ subject, text, url }),
+        text: plainText,
+        html,
       });
+      return { ...entry, delivered: true, provider: 'smtp' };
     } catch (err) {
       // Never throw so registration/forgot-password never fail due to email delivery, and never log secrets/tokens.
       console.error(`[email] Failed to send "${subject}" to ${to}:`, err.message);
+      return { ...entry, delivered: false, provider: 'smtp', error: err.message };
     }
-
-    return entry;
   },
 
   getOutbox(to = null) {

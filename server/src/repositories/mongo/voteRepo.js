@@ -34,7 +34,7 @@ const castVoteOnce = ({ Target, Votes, idField, alsoUpdateHot }, userId, targetI
     const previous =
       value === 0
         ? await Votes.findOneAndDelete(key, { session }).lean()
-        : await Votes.findOneAndUpdate(key, { $set: { value }, $setOnInsert: { _id: newId() } }, { upsert: true, new: false, runValidators: true, session }).lean();
+        : await Votes.findOneAndUpdate(key, { $set: { value }, $setOnInsert: { _id: newId() } }, { upsert: true, returnDocument: 'before', runValidators: true, session }).lean();
     const delta = value - (previous?.value ?? 0);
 
     // Posts: an update PIPELINE (array) lets the database compute hotScore from the NEW score

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Bot, Search } from 'lucide-react';
+import { Bot, Search, Users } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useChat } from '../../context/ChatContext';
 import { chatTitle, otherParticipants } from '../../utils/chat';
@@ -76,7 +76,13 @@ export default function ThreadList({ query, activeId, onSelect }) {
               onClick={() => onSelect(chat.id)}
               className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-hover ${activeId === chat.id ? 'bg-hover' : ''}`}
             >
-              <Avatar name={first?.username ?? '?'} src={first?.avatarUrl} size={36} online={Boolean(first?.online)} />
+              {chat.isGroup ? (
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-btn/20 text-link">
+                  <Users size={18} />
+                </span>
+              ) : (
+                <Avatar name={first?.username ?? '?'} src={first?.avatarUrl} size={36} online={Boolean(first?.online)} />
+              )}
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex min-w-0 items-center gap-1.5">

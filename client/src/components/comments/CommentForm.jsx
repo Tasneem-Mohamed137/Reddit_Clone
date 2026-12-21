@@ -19,13 +19,13 @@ export default function CommentForm({ initial = '', placeholder = 'Add a comment
   };
 
   return (
-    <div>
+    <div className="w-full min-w-0">
       <RichTextEditor value={text} onChange={setText} placeholder={placeholder} rows={3} autoFocus={autoFocus} />
-      <div className="mt-2 flex justify-end gap-2">
+      <div className="mt-2 flex flex-wrap justify-end gap-2">
         {onCancel && (
-          <button onClick={onCancel} className="h-8 rounded-full px-4 text-xs font-semibold hover:bg-hover">Cancel</button>
+          <button onClick={onCancel} className="h-8 shrink-0 whitespace-nowrap rounded-full px-4 text-xs font-semibold hover:bg-hover">Cancel</button>
         )}
-        <button onClick={submit} disabled={busy || !text.trim()} className="h-8 rounded-full bg-btn px-4 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-40">
+        <button onClick={submit} disabled={busy || !text.trim()} className="h-8 shrink-0 whitespace-nowrap rounded-full bg-btn px-4 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-40">
           {busy ? 'Please wait...' : submitLabel}
         </button>
       </div>

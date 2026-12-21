@@ -7,7 +7,7 @@ import { useToast } from '../../context/ToastContext';
 import { useClickOutside } from '../../hooks/useClickOutside';
 import { usePostActions } from '../../hooks/usePostActions';
 import { useRequireAuth } from '../../hooks/useRequireAuth';
-import { postPath } from '../../utils/format';
+import { copyLinkToClipboard, postPath } from '../../utils/format';
 import ReportModal from './ReportModal';
 
 const item = 'flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm hover:bg-hover';
@@ -45,8 +45,9 @@ export default function PostMenu({ post, canModerate = false, onDeleted }) {
   };
 
   const copyLink = async () => {
-    await navigator.clipboard.writeText(`${window.location.origin}${postPath(post)}`);
-    toast('Link copied');
+    const result = await copyLinkToClipboard(postPath(post));
+    if (result === 'copied') toast('Link copied');
+    else toast('Could not copy link', 'error');
     setOpen(false);
   };
 

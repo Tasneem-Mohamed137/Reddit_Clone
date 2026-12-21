@@ -27,39 +27,48 @@ export default function AppLayout() {
     <>
       <Navbar onToggleSidebar={() => setPinned((p) => !p)} />
 
+      {/* Mobile backdrop when overlay drawer is open */}
       {pinned && <div onClick={() => setPinned(false)} className="fixed inset-0 top-14 z-20 bg-black/50 lg:hidden" />}
 
-      {/* Hovering the sidebar rail peeks it open; the toggle button stays outside onMouseEnter so it never jumps away from the cursor. */}
-      <div onMouseLeave={() => setHovering(false)}>
+      <div className="flex min-h-screen pt-14">
+        {/* Desktop: sticky flex column so sidebar NEVER overlaps feed content.
+            Mobile (< lg): fixed slide-in drawer with full dynamic viewport height. */}
         <div
-          onMouseEnter={() => setHovering(true)}
-          className={`fixed bottom-0 left-0 top-14 z-30 overflow-hidden border-r border-line bg-app transition-[width,transform] duration-150 ${
-            expanded ? 'w-[270px]' : 'w-12'
-          } ${pinned ? '' : 'max-lg:-translate-x-full'} ${expanded && !pinned ? 'shadow-2xl' : ''}`}
+          onMouseLeave={() => setHovering(false)}
+          className={`shrink-0 transition-[width] duration-150 lg:sticky lg:top-14 lg:h-[calc(100dvh-3.5rem)] ${
+            pinned ? 'lg:w-[270px]' : 'lg:w-12'
+          }`}
         >
-          <Sidebar visible={expanded} />
+          <div
+            onMouseEnter={() => setHovering(true)}
+            className={`fixed bottom-0 left-0 top-14 z-30 h-[calc(100dvh-3.5rem)] overflow-hidden border-r border-line bg-app transition-[width,transform] duration-150 lg:relative lg:top-0 lg:h-full ${
+              expanded ? 'w-[270px]' : 'w-12'
+            } ${pinned ? 'translate-x-0' : 'max-lg:-translate-x-full'} ${expanded && !pinned ? 'lg:z-30 lg:shadow-2xl' : ''}`}
+          >
+            <Sidebar visible={expanded} />
+          </div>
+          <button
+            onClick={() =>
+              setPinned((p) => {
+                if (p) setHovering(false);
+                return !p;
+              })
+            }
+            style={{ left: expanded ? 270 : 48 }}
+            className="fixed top-[68px] z-40 hidden h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full border border-line bg-app transition-[left] duration-150 hover:bg-hover lg:flex"
+            aria-label={pinned ? 'Collapse sidebar' : 'Pin sidebar'}
+          >
+            <Menu size={16} />
+          </button>
         </div>
-        <button
-          onClick={() =>
-            setPinned((p) => {
-              if (p) setHovering(false);
-              return !p;
-            })
-          }
-          style={{ left: expanded ? 270 : 48 }}
-          className="fixed top-[68px] z-40 hidden h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full border border-line bg-app transition-[left] duration-150 hover:bg-hover lg:flex"
-          aria-label={pinned ? 'Collapse sidebar' : 'Pin sidebar'}
-        >
-          <Menu size={16} />
-        </button>
-      </div>
 
-      <div className={`pb-16 pt-14 transition-[margin] duration-150 sm:pb-0 ${pinned ? 'lg:ml-[270px]' : 'lg:ml-12'}`}>
-        <div className="mx-auto flex max-w-[1100px] justify-center gap-6 px-3 py-4 sm:px-4">
-          <main className="min-w-0 w-full max-w-[740px]">
-            <Outlet context={{ railEl }} />
-          </main>
-          {!NO_RAIL.includes(pathname) && <RightSidebar slotRef={setRailEl} />}
+        <div className="min-w-0 flex-1 pb-16 sm:pb-0">
+          <div className="mx-auto flex max-w-[1100px] justify-center gap-6 px-3 py-4 sm:px-4">
+            <main className="min-w-0 w-full max-w-[740px]">
+              <Outlet context={{ railEl }} />
+            </main>
+            {!NO_RAIL.includes(pathname) && <RightSidebar slotRef={setRailEl} />}
+          </div>
         </div>
       </div>
 

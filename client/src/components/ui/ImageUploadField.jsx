@@ -3,25 +3,21 @@ import { ImagePlus, Trash2 } from 'lucide-react';
 import { getErrorMessage } from '../../api/client';
 import { uploadFiles } from '../../api/uploads';
 import { useToast } from '../../context/ToastContext';
+import ImageCropModal from './ImageCropModal';
 
 const MAX_MB = 10;
 
-// One picture with an upload button. `value` is the stored URL ('' when empty).
-export default function ImageUploadField({ label, value, onChange, previewClass = 'h-20 w-20 rounded-full' }) {
+// One picture with an upload button and interactive crop/zoom step. `value` is the stored URL ('' when empty).
+export default function ImageUploadField({ label, value, onChange, previewClass = 'h-20 w-20 rounded-full', aspect = 1, round = true }) {
   const toast = useToast();
   const input = useRef(null);
   const [uploading, setUploading] = useState(false);
   const [failedSrc, setFailedSrc] = useState(null);
+  const [pendingFile, setPendingFile] = useState(null);
   const showImage = Boolean(value) && failedSrc !== value;
 
-  const pick = async (event) => {
-    const file = event.target.files[0];
-    event.target.value = '';
-    if (!file) return;
-    if (file.size > MAX_MB * 1024 * 1024) {
-      toast(`The image must be ${MAX_MB} MB or smaller`, 'error');
-      return;
-    }
+  const uploadCropped = async (file) => {
+    setPendingFile(null);
     setUploading(true);
     try {
       const [item] = await uploadFiles([file]);
@@ -31,6 +27,21 @@ export default function ImageUploadField({ label, value, onChange, previewClass 
     } finally {
       setUploading(false);
     }
+  };
+
+  const pick = (event) => {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+    if (file.size > MAX_MB * 1024 * 1024) {
+      toast(`The image must be ${MAX_MB} MB or smaller`, 'error');
+      return;
+    }
+    if (file.type === 'image/gif') {
+      uploadCropped(file); // keep animated GIFs intact
+      return;
+    }
+    setPendingFile(file);
   };
 
   return (
@@ -54,6 +65,15 @@ export default function ImageUploadField({ label, value, onChange, previewClass 
           </button>
         )}
       </div>
+      {pendingFile && (
+        <ImageCropModal
+          file={pendingFile}
+          aspect={aspect}
+          round={round}
+          onCancel={() => setPendingFile(null)}
+          onConfirm={uploadCropped}
+        />
+      )}
     </div>
   );
 }

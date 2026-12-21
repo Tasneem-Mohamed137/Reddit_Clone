@@ -45,6 +45,11 @@
   --font-sans: 'Noto Sans', system-ui, sans-serif;
 }
 
+html,
+body {
+  overflow-x: clip;
+}
+
 body {
   background: var(--bg-app);
   color: var(--text-primary);

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, getErrorMessage } from '../api/client';
 import { appendMessage, replaceMessage } from '../api/chatCache';
+import { registerServiceWorker, showBrowserNotification } from '../utils/pushNotifications';
 import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
 
@@ -44,6 +45,8 @@ export function ChatProvider({ children }) {
       return undefined;
     }
 
+    registerServiceWorker();
+
     let socket;
     let timer;
     let attempts = 0;
@@ -76,13 +79,8 @@ export function ChatProvider({ children }) {
         }
         if (data.type === 'notification') {
           queryClient.invalidateQueries({ queryKey: ['notifications'] });
-          if (
-            typeof Notification !== 'undefined' &&
-            Notification.permission === 'granted' &&
-            localStorage.getItem('desktop_notifications') === 'true' &&
-            document.hidden
-          ) {
-            new Notification('Reddit Clone', { body: 'You have a new notification' });
+          if (localStorage.getItem('desktop_notifications') === 'true' && document.hidden) {
+            showBrowserNotification('Reddit Clone', { body: 'You have a new notification', url: '/notifications' });
           }
         } else if (data.type === 'chat.message') {
           appendMessage(queryClient, data.message);

@@ -44,5 +44,48 @@ export const hostOf = (url) => {
 export const slugify = (text) =>
   text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '').slice(0, 60) || 'post';
 
-export const postUrl = (communityName, id, title) => `/r/${communityName}/comments/${id}/${slugify(title)}`;
+export const postUrl = (communityName, id, title) =>
+  `/r/${encodeURIComponent(communityName)}/comments/${encodeURIComponent(id)}/${encodeURIComponent(slugify(title))}`;
 export const postPath = (post) => postUrl(post.community.name, post.id, post.title);
+
+// Reliable clipboard copy helper (tries Clipboard API, then hidden textarea fallback).
+export const copyLinkToClipboard = async (relativePath) => {
+  const url = `${window.location.origin}${relativePath}`;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(url);
+      return 'copied';
+    }
+  } catch {
+    // Fall back to execCommand below.
+  }
+  try {
+    const el = document.createElement('textarea');
+    el.value = url;
+    el.setAttribute('readonly', '');
+    el.style.position = 'fixed';
+    el.style.opacity = '0';
+    document.body.appendChild(el);
+    el.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(el);
+    return ok ? 'copied' : 'failed';
+  } catch {
+    return 'failed';
+  }
+};
+
+// Reliable cross-browser share/copy helper (uses Web Share API on mobile when available,
+// then Clipboard API, then hidden textarea fallback so it never throws/silently fails).
+export const copyOrShareLink = async (relativePath, title = 'Reddit Clone') => {
+  const url = `${window.location.origin}${relativePath}`;
+  try {
+    if (navigator.share) {
+      await navigator.share({ title, url });
+      return 'shared';
+    }
+  } catch (err) {
+    if (err?.name === 'AbortError') return 'cancelled';
+  }
+  return copyLinkToClipboard(relativePath);
+};

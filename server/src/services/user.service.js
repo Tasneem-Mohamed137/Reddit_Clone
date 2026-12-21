@@ -9,6 +9,7 @@ export const updateProfileSchema = z.object({
   displayName: z.string().trim().min(1).max(30).optional(),
   bio: z.string().trim().max(200).optional(),
   avatarUrl: imageUrlSchema.nullable().optional(),
+  birthDate: z.string().datetime().or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).nullable().optional(),
 });
 
 const findUserOrThrow = async (username) => {
@@ -31,7 +32,8 @@ export const userService = {
     return {
       ...toPublicUser(user),
       karma,
-      cakeDay: user.createdAt,
+      cakeDay: user.birthDate ?? null,
+      joinedAt: user.createdAt,
       followerCount,
       followingCount,
       followsYou,

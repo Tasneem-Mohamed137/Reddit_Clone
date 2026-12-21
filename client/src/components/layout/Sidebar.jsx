@@ -60,7 +60,6 @@ export default function Sidebar({ visible }) {
         <NavLink to="/popular" className={row}><TrendingUp size={20} /> Popular</NavLink>
         <NavLink to="/search" className={row}><Compass size={20} /> Explore</NavLink>
         <NavLink to="/people" className={row}><Users size={20} /> People</NavLink>
-        <NavLink to="/communities/create" onClick={guardLink} className={row}><Plus size={20} /> Start a community</NavLink>
       </nav>
 
       <Divider />

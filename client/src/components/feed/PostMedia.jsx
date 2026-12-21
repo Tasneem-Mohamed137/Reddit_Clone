@@ -24,33 +24,31 @@ export default function PostMedia({ urls, height = 420, tags = [] }) {
   const arrow = 'absolute top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80';
 
   return (
-    <div
-      className="relative mt-3 overflow-hidden rounded-2xl bg-black sm:h-[var(--media-h)]"
-      style={{ '--media-h': `${height}px` }}
-    >
-      {!video && !broken && (
-        <img
-          src={url}
-          alt=""
-          aria-hidden="true"
-          className="absolute inset-0 hidden h-full w-full scale-125 object-cover opacity-60 blur-2xl sm:block"
-        />
-      )}
-
+    <div className="relative mt-3 flex justify-center overflow-hidden rounded-2xl bg-black/90">
       {broken ? (
-        <div className="relative flex h-48 flex-col items-center justify-center gap-2 text-sm text-muted sm:h-full">
+        <div className="relative flex h-44 w-full flex-col items-center justify-center gap-2 text-sm text-muted">
           <ImageOff size={32} /> Could not load this {video ? 'video' : 'image'}
         </div>
       ) : video ? (
-        <video key={url} src={url} controls playsInline preload="metadata" onError={markFailed} className="relative max-h-[65vh] w-full object-contain sm:h-full sm:max-h-none" />
+        <video
+          key={url}
+          src={url}
+          controls
+          playsInline
+          preload="metadata"
+          onError={markFailed}
+          className={`relative block h-auto max-h-[min(75vh,680px)] w-auto max-w-full object-contain ${covered ? 'min-h-[180px] w-full scale-105 opacity-25 blur-2xl' : ''}`}
+        />
       ) : (
         <img
           key={url}
           src={url}
           alt=""
           onError={markFailed}
-          onClick={() => setLightbox(images.indexOf(url))}
-          className="relative block max-h-[65vh] w-full cursor-zoom-in object-cover sm:h-full sm:max-h-none sm:object-contain"
+          onClick={() => !covered && setLightbox(images.indexOf(url))}
+          className={`relative block h-auto max-h-[min(75vh,680px)] w-auto max-w-full object-contain ${
+            covered ? 'min-h-[180px] max-h-[260px] w-full scale-105 opacity-30 blur-2xl' : 'cursor-zoom-in'
+          }`}
         />
       )}
 
@@ -65,9 +63,12 @@ export default function PostMedia({ urls, height = 420, tags = [] }) {
       )}
 
       {covered && (
-        <button onClick={() => setRevealed(true)} className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-black/80 backdrop-blur-2xl">
-          <span className="text-lg font-bold text-white">{tags.includes('nsfw') ? 'NSFW' : 'Spoiler'}</span>
-          <span className="rounded-full bg-white/20 px-4 py-1.5 text-sm font-semibold text-white">Click to view</span>
+        <button
+          onClick={() => setRevealed(true)}
+          className="absolute inset-0 z-10 flex min-h-[180px] flex-col items-center justify-center gap-2 bg-black/55 backdrop-blur-md"
+        >
+          <span className="text-base font-bold text-white">{tags.includes('nsfw') ? 'NSFW' : 'Spoiler'}</span>
+          <span className="rounded-full bg-white/20 px-4 py-1.5 text-xs font-semibold text-white hover:bg-white/30">Click to view</span>
         </button>
       )}
 

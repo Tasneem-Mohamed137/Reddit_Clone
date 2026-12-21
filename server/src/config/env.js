@@ -30,6 +30,16 @@ export const env = {
     pass: text('SMTP_PASS', ''),
     from: text('EMAIL_FROM', ''),
   },
+  brevo: {
+    apiKey: text('BREVO_API_KEY', ''),
+    from: text('BREVO_FROM', ''),
+    fromName: text('BREVO_FROM_NAME', 'Reddit Clone') || 'Reddit Clone',
+  },
+  vapid: {
+    publicKey: text('VAPID_PUBLIC_KEY', ''),
+    privateKey: text('VAPID_PRIVATE_KEY', ''),
+    subject: text('VAPID_SUBJECT', 'mailto:admin@reddit-clone.local') || 'mailto:admin@reddit-clone.local',
+  },
   // MongoDB is the only database. The URI comes from Atlas ("Connect" -> "Drivers").
   mongoUri: required('MONGODB_URI'),
   mongoDbName: text('MONGODB_DB_NAME', 'reddit_clone') || 'reddit_clone',

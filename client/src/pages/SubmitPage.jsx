@@ -16,6 +16,7 @@ import { useCommunity } from '../hooks/useCommunity';
 import { useDebounce } from '../hooks/useDebounce';
 import { useDrafts } from '../hooks/useDrafts';
 import { useMediaUpload } from '../hooks/useMediaUpload';
+import { useMembership } from '../hooks/useMembership';
 import { postPath } from '../utils/format';
 
 function CommunityPicker({ value, onChange }) {
@@ -87,12 +88,15 @@ function SubmitForm() {
   const [draftId, setDraftId] = useState(null);
   const [showDrafts, setShowDrafts] = useState(false);
   const { upload, uploading } = useMediaUpload(setMedia, media.length);
+  const selectedCommunity = useCommunity(community?.name);
+  const membership = useMembership();
+  const notMember = Boolean(community && selectedCommunity.data && !selectedCommunity.data.isJoined);
 
   useEffect(() => {
     if (preset.data && !community) setCommunity({ name: preset.data.name, iconUrl: preset.data.iconUrl });
   }, [preset.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const canPost = Boolean(community) && title.trim().length > 0 && !uploading;
+  const canPost = Boolean(community) && !notMember && title.trim().length > 0 && !uploading;
   const hasContent = Boolean(title.trim() || body.trim() || media.length || linkUrl);
 
   const create = useMutation({
@@ -139,6 +143,20 @@ function SubmitForm() {
           Drafts{drafts.drafts.length > 0 && ` (${drafts.drafts.length})`}
         </button>
       </div>
+
+      {notMember && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-brand/40 bg-brand/10 px-4 py-2.5 text-sm">
+          <span>Join <b>r/{community.name}</b> before posting in this community.</span>
+          <button
+            type="button"
+            onClick={() => membership.mutate({ name: community.name, join: true })}
+            disabled={membership.isPending}
+            className="h-8 rounded-full bg-btn px-4 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+          >
+            {membership.isPending ? 'Joining...' : `Join r/${community.name}`}
+          </button>
+        </div>
+      )}
 
       <div className="relative mt-4">
         <input

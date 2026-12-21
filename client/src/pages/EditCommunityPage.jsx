@@ -52,7 +52,7 @@ function Form({ community }) {
           <p className="px-2 text-right text-xs text-muted">{description.length}/500</p>
         </div>
         <ImageUploadField label="Icon" value={iconUrl} onChange={setIconUrl} />
-        <ImageUploadField label="Banner" value={bannerUrl} onChange={setBannerUrl} previewClass="h-20 w-48 rounded-xl" />
+        <ImageUploadField label="Banner" value={bannerUrl} onChange={setBannerUrl} previewClass="h-20 w-48 rounded-xl" aspect={3} round={false} />
 
         <div>
           <h2 className="mb-2 px-1 text-xs font-medium uppercase tracking-wider text-muted">Rules ({rules.length}/10)</h2>

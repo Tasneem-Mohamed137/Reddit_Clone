@@ -102,6 +102,9 @@ export const postService = {
     if (await communityRepo.isBanned(community.id, userId)) {
       throw AppError.forbidden('You are banned from this community', 'BANNED_FROM_COMMUNITY');
     }
+    if (!(await communityRepo.getMember(community.id, userId))) {
+      throw AppError.forbidden('Join this community before posting in it', 'NOT_A_MEMBER');
+    }
     const linkUrl = input.linkUrl ?? null;
     const post = await postRepo.create({
       communityId: community.id,

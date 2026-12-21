@@ -34,13 +34,25 @@ function ProfileForm() {
   const { user, setUser, logout } = useAuth();
   const queryClient = useQueryClient();
   const toast = useToast();
-  const [form, setForm] = useState({ displayName: user.displayName, bio: user.bio, avatarUrl: user.avatarUrl ?? '' });
+  const [form, setForm] = useState({
+    displayName: user.displayName,
+    bio: user.bio,
+    avatarUrl: user.avatarUrl ?? '',
+    birthDate: user.birthDate ? String(user.birthDate).slice(0, 10) : '',
+  });
   const [pw, setPw] = useState({ currentPassword: '', newPassword: '' });
   const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
 
   const save = useMutation({
     mutationFn: async () =>
-      (await api.patch('/users/me', { displayName: form.displayName, bio: form.bio, avatarUrl: form.avatarUrl || null })).data.user,
+      (
+        await api.patch('/users/me', {
+          displayName: form.displayName,
+          bio: form.bio,
+          avatarUrl: form.avatarUrl || null,
+          birthDate: form.birthDate || null,
+        })
+      ).data.user,
     onSuccess: (updated) => {
       setUser(updated);
       queryClient.invalidateQueries({ queryKey: ['profile'] });
@@ -105,6 +117,7 @@ function ProfileForm() {
     onSuccess: (_res, username) => {
       queryClient.invalidateQueries({ queryKey: ['social', 'blocked'] });
       queryClient.invalidateQueries({ queryKey: ['profile', username] });
+      queryClient.invalidateQueries({ queryKey: ['posts'] });
       toast(`Unblocked u/${username}`);
     },
     onError: (err) => toast(getErrorMessage(err), 'error'),
@@ -136,6 +149,18 @@ function ProfileForm() {
           <div>
             <textarea value={form.bio} onChange={set('bio')} maxLength={200} rows={3} placeholder="About you" className={`${input} rtl-aware resize-y py-3`} />
             <p className="px-2 text-right text-xs text-muted">{form.bio.length}/200</p>
+          </div>
+          <div>
+            <label htmlFor="birth-date" className="mb-1 block px-1 text-xs font-medium text-muted">
+              Cake day / Birth date
+            </label>
+            <input
+              id="birth-date"
+              type="date"
+              value={form.birthDate}
+              onChange={set('birthDate')}
+              className={`${input} h-11`}
+            />
           </div>
         </div>
 
@@ -183,7 +208,7 @@ function ProfileForm() {
             autoComplete="new-password"
             value={pw.newPassword}
             onChange={(e) => setPw((p) => ({ ...p, newPassword: e.target.value }))}
-            placeholder="New password (8+ chars, upper/lower/number)"
+            placeholder="New password (8+ chars, A-z, 0-9)"
             className={`${input} h-11`}
           />
           <div className="flex justify-end">

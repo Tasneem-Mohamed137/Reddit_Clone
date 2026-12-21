@@ -36,6 +36,7 @@ const userSchema = new Schema(
     displayName: { type: String, required: true },
     bio: { type: String, default: '' },
     avatarUrl: { type: String, default: null },
+    birthDate: { type: Date, default: null },
     karma: { type: Number, default: 0 },
     emailVerified: { type: Boolean, default: false },
     verificationTokenHash: { type: String, default: null },

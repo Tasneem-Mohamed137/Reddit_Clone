@@ -2,10 +2,21 @@ import { authService } from '../services/auth.service.js';
 import { securityLogService } from '../services/securityLog.service.js';
 import { COOKIE_NAME, cookieOptions, REFRESH_COOKIE_NAME, refreshCookieOptions } from '../utils/token.js';
 
-const reqMeta = (req) => ({
-  userAgent: req.headers['user-agent'] ?? 'unknown',
-  ip: req.ip ?? 'unknown',
-});
+const normalizeIp = (raw) => {
+  const ip = String(raw ?? '').trim().replace(/^::ffff:/i, '');
+  if (!ip) return 'unknown';
+  if (ip === '::1' || ip === '127.0.0.1') return 'Local device';
+  if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(ip)) return 'Proxied connection';
+  return ip;
+};
+
+const reqMeta = (req) => {
+  const forwarded = String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim();
+  return {
+    userAgent: req.headers['user-agent'] ?? 'unknown',
+    ip: normalizeIp(forwarded || req.ip),
+  };
+};
 
 const setAuthCookies = (res, { token, refreshToken }) => {
   if (token) res.cookie(COOKIE_NAME, token, cookieOptions);

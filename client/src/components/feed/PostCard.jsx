@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ExternalLink, MessageSquare, Pin, Share2, X } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useMembership } from '../../hooks/useMembership';
+import { usePostActions } from '../../hooks/usePostActions';
 import { useRequireAuth } from '../../hooks/useRequireAuth';
-import { formatCount, hostOf, isVideoUrl, postPath, timeAgo } from '../../utils/format';
+import { copyOrShareLink, formatCount, hostOf, isVideoUrl, postPath, timeAgo } from '../../utils/format';
 import { CommunityHover } from '../people/HoverCards';
 import Avatar from '../ui/Avatar';
 import Markdown from '../ui/Markdown';
@@ -33,10 +35,17 @@ function TagBadges({ tags }) {
 // `active` is the post highlighted by the j/k keyboard shortcuts.
 export default function PostCard({ post, compact = false, canModerate = false, showJoin = true, active = false }) {
   const [hidden, setHidden] = useState(false);
+  const { user } = useAuth();
   const toast = useToast();
   const requireAuth = useRequireAuth();
   const membership = useMembership();
+  const actions = usePostActions();
   if (hidden) return null;
+
+  const dismiss = () => {
+    setHidden(true);
+    if (user) actions.hide.mutate({ postId: post.id, hidden: true });
+  };
 
   const path = postPath(post);
   const tags = post.tags ?? [];
@@ -44,8 +53,9 @@ export default function PostCard({ post, compact = false, canModerate = false, s
   const thumbnail = post.mediaUrls.find((url) => !isVideoUrl(url));
 
   const share = async () => {
-    await navigator.clipboard.writeText(`${window.location.origin}${path}`);
-    toast('Link copied');
+    const result = await copyOrShareLink(path, post.title);
+    if (result === 'copied') toast('Link copied');
+    else if (result === 'failed') toast('Could not copy link', 'error');
   };
   const join = () => {
     if (requireAuth()) membership.mutate({ name: post.community.name, join: true });
@@ -72,7 +82,7 @@ export default function PostCard({ post, compact = false, canModerate = false, s
           )}
           <div className="ml-auto flex items-center">
             <PostMenu post={post} canModerate={canModerate} />
-            <button onClick={() => setHidden(true)} className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-input" aria-label="Dismiss">
+            <button onClick={dismiss} className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-input" aria-label="Hide post">
               <X size={18} />
             </button>
           </div>

@@ -8,7 +8,11 @@ import { visit } from 'unist-util-visit';
 // of a line would otherwise be read as a blockquote.
 const OPEN = '\u0001';
 const CLOSE = '\u0002';
-const toMarkers = (source = '') => String(source ?? '').replace(/>!([\s\S]+?)!</g, `${OPEN}$1${CLOSE}`);
+const toMarkers = (source = '') =>
+  String(source ?? '')
+    .replace(/>!([\s\S]+?)!</g, `${OPEN}$1${CLOSE}`)
+    // Normalize malformed runs of 4+ asterisks wrapping text (e.g. *******text******* -> **text**).
+    .replace(/\*{4,}([^\s*][^*]*?)\*{4,}/g, '**$1**');
 
 const INLINE = /\u0001([\s\S]+?)\u0002|\^\(([^)]+)\)|\^([^\s^]+)/g;
 
@@ -88,7 +92,7 @@ const components = {
 
 export default function Markdown({ children, className = '' }) {
   return (
-    <div className={`rtl-aware text-sm leading-relaxed [overflow-wrap:anywhere] ${className}`}>
+    <div dir="auto" className={`rtl-aware text-sm leading-relaxed [overflow-wrap:anywhere] ${className}`}>
       <ReactMarkdown remarkPlugins={[remarkGfm, redditInline]} components={components}>
         {toMarkers(children)}
       </ReactMarkdown>

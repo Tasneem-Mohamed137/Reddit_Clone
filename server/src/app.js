@@ -35,6 +35,9 @@ const sanitizeInputs = (req, _res, next) => {
 
 export const app = express();
 
+// Trust Railway / reverse-proxy hop so req.ip reflects the real client IP (not ::ffff:100.64.x.x).
+app.set('trust proxy', 1);
+
 app.use(
   helmet({
     contentSecurityPolicy: {

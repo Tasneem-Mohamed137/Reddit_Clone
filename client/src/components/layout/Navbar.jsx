@@ -119,11 +119,11 @@ export default function Navbar({ onToggleSidebar }) {
           <MessageCircle size={20} />
           <Badge count={unreadTotal} />
         </button>
-        <Link to="/submit" onClick={guardLink} className={`h-9 items-center gap-1.5 rounded-full px-2 hover:bg-hover sm:h-10 sm:px-3 ${user ? 'flex' : 'hidden sm:flex'}`} aria-label="Create post">
+        <Link to="/submit" onClick={guardLink} className="hidden h-10 items-center gap-1.5 rounded-full px-3 hover:bg-hover sm:flex" aria-label="Create post">
           <Plus size={22} />
           <span className="hidden text-sm font-medium md:inline">Create</span>
         </Link>
-        <Link to="/notifications" onClick={guardLink} className={`relative h-9 w-9 items-center justify-center rounded-full hover:bg-hover sm:h-10 sm:w-10 ${user ? 'flex' : 'hidden sm:flex'}`} aria-label="Notifications">
+        <Link to="/notifications" onClick={guardLink} className="relative hidden h-10 w-10 items-center justify-center rounded-full hover:bg-hover sm:flex" aria-label="Notifications">
           <Bell size={20} />
           <Badge count={unreadNotifications} />
         </Link>

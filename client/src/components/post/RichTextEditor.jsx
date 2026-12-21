@@ -97,7 +97,7 @@ export default function RichTextEditor({ value, onChange, placeholder, rows = 6,
   };
 
   return (
-    <div className="rounded-2xl border border-line focus-within:border-link">
+    <div className="w-full min-w-0 overflow-hidden rounded-2xl border border-line focus-within:border-link">
       {preview ? (
         <div className="min-h-24 p-3">
           {value.trim() ? <Markdown>{value}</Markdown> : <p className="text-sm text-muted">Nothing to preview</p>}
@@ -112,11 +112,12 @@ export default function RichTextEditor({ value, onChange, placeholder, rows = 6,
           maxLength={40000}
           autoFocus={autoFocus}
           placeholder={placeholder}
-          className="rtl-aware block w-full resize-y bg-transparent p-3 text-sm outline-none placeholder:text-muted"
+          dir="auto"
+          className="rtl-aware block w-full min-w-0 resize-y bg-transparent p-3 text-sm outline-none placeholder:text-muted"
         />
       )}
 
-      <div className="flex flex-wrap items-center gap-0.5 border-t border-line px-2 py-1.5">
+      <div className="flex flex-nowrap items-center gap-0.5 overflow-x-auto border-t border-line px-2 py-1.5 sm:flex-wrap sm:overflow-visible">
         {onLink && (
           <Tool label="Attach a link" onClick={() => setLinkOpen((o) => !o)}><LinkIcon size={18} /></Tool>
         )}
