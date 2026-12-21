@@ -89,7 +89,7 @@ export default function CommentNode({ comment, depth, actions, canModerate, onFo
         <div className="py-1 text-xs italic text-muted">
           {comment.body || '[deleted]'} • {timeAgo(comment.createdAt)}
         </div>
-        <div className="grid grid-cols-[24px_minmax(0,1fr)] gap-x-2 sm:grid-cols-[28px_minmax(0,1fr)]">
+        <div className="grid grid-cols-[20px_minmax(0,1fr)] gap-x-1.5 sm:grid-cols-[22px_minmax(0,1fr)] sm:gap-x-1.5">
           <div className="flex justify-center">
             <span className="w-[1.5px] flex-1 rounded-full bg-line" />
           </div>
@@ -116,14 +116,14 @@ export default function CommentNode({ comment, depth, actions, canModerate, onFo
   // Every level aligns mathematically to the exact same vertical axis with zero offset drift.
   return (
     <div id={`comment-${comment.id}`} ref={nodeRef} className="min-w-0 pt-2 first:pt-0">
-      <div className="grid grid-cols-[24px_minmax(0,1fr)] gap-x-2 sm:grid-cols-[28px_minmax(0,1fr)]">
+      <div className="grid grid-cols-[20px_minmax(0,1fr)] gap-x-1.5 sm:grid-cols-[22px_minmax(0,1fr)] sm:gap-x-1.5">
         {/* Column 1: Avatar + single aligned vertical thread line */}
         <div className="flex flex-col items-center">
-          <div className="flex h-6 w-6 shrink-0 items-center justify-center sm:h-7 sm:w-7">
+          <div className="flex h-5 w-5 shrink-0 items-center justify-center sm:h-[22px] sm:w-[22px]">
             {author ? (
-              <Avatar name={authorName || author.username} src={author.avatarUrl} size={isMobile ? 24 : 28} />
+              <Avatar name={authorName || author.username} src={author.avatarUrl} size={isMobile ? 20 : 22} />
             ) : (
-              <div className="h-6 w-6 rounded-full bg-input sm:h-7 sm:w-7" />
+              <div className="h-5 w-5 rounded-full bg-input sm:h-[22px] sm:w-[22px]" />
             )}
           </div>
           {(hasChildren || replying) && (
