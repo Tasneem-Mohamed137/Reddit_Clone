@@ -12,8 +12,21 @@ import Markdown from '../ui/Markdown';
 import CommentForm from './CommentForm';
 
 const MAX_DEPTH = 8; // replies below this depth are behind a "Load more replies" button
+const MAX_INDENT_DESKTOP = 6; // hard cap on visual right-shift so deep threads NEVER hit the right sidebar
+const MAX_INDENT_MOBILE = 3; // hard cap on phones so composers never squeeze
 const actionBtn =
   'flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2 text-xs font-medium text-muted hover:bg-input whitespace-nowrap';
+
+function useIsMobile() {
+  const [mobile, setMobile] = useState(() => (typeof window !== 'undefined' ? window.innerWidth < 640 : false));
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 639px)');
+    const onChange = (e) => setMobile(e.matches);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
+  return mobile;
+}
 
 export default function CommentNode({ comment, depth, actions, canModerate }) {
   const { user } = useAuth();
@@ -21,6 +34,7 @@ export default function CommentNode({ comment, depth, actions, canModerate }) {
   const vote = useCommentVote();
   const { hash } = useLocation();
   const nodeRef = useRef(null);
+  const isMobile = useIsMobile();
   const isTarget = hash === `#comment-${comment.id}`;
   const [collapsed, setCollapsed] = useState(false);
   const [replying, setReplying] = useState(false);
@@ -41,6 +55,9 @@ export default function CommentNode({ comment, depth, actions, canModerate }) {
   const canDelete = isAuthor || canModerate;
   const hasChildren = comment.children.length > 0;
   const deepHidden = depth >= MAX_DEPTH && !showDeep && hasChildren;
+  const maxIndent = isMobile ? MAX_INDENT_MOBILE : MAX_INDENT_DESKTOP;
+  // Once we reach maxIndent, render children FLUSH (zero extra right-shift) so comments never collide with the sidebar!
+  const shouldIndent = depth < maxIndent;
   const up = comment.userVote === 1;
   const down = comment.userVote === -1;
 
@@ -180,7 +197,7 @@ export default function CommentNode({ comment, depth, actions, canModerate }) {
             )}
           </div>
 
-          {hasChildren && (
+          {hasChildren && shouldIndent && (
             <div className="mt-1 min-w-0">
               {deepHidden ? (
                 <button onClick={() => setShowDeep(true)} className="text-xs font-medium text-link hover:underline">
@@ -195,6 +212,21 @@ export default function CommentNode({ comment, depth, actions, canModerate }) {
           )}
         </div>
       </div>
+
+      {/* Beyond maxIndent: render children flush at the same column (no extra horizontal shift!) */}
+      {hasChildren && !shouldIndent && (
+        <div className="mt-1 min-w-0">
+          {deepHidden ? (
+            <button onClick={() => setShowDeep(true)} className="py-1 text-xs font-medium text-link hover:underline">
+              Load more replies ({countDescendants(comment)})
+            </button>
+          ) : (
+            comment.children.map((child) => (
+              <CommentNode key={child.id} comment={child} depth={depth + 1} actions={actions} canModerate={canModerate} />
+            ))
+          )}
+        </div>
+      )}
     </div>
   );
 }
