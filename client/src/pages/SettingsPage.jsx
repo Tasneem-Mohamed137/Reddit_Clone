@@ -144,7 +144,21 @@ function ProfileForm() {
         </div>
 
         <div className="mt-5 space-y-5">
-          <ImageUploadField label="Avatar" value={form.avatarUrl} onChange={(url) => setForm((f) => ({ ...f, avatarUrl: url }))} />
+          <ImageUploadField
+            label="Avatar"
+            value={form.avatarUrl}
+            onChange={async (url) => {
+              setForm((f) => ({ ...f, avatarUrl: url }));
+              try {
+                const updated = (await api.patch('/users/me', { avatarUrl: url || null })).data.user;
+                setUser(updated);
+                queryClient.invalidateQueries({ queryKey: ['profile'] });
+                toast(url ? 'Avatar updated' : 'Avatar removed');
+              } catch (err) {
+                toast(getErrorMessage(err), 'error');
+              }
+            }}
+          />
           <input value={form.displayName} onChange={set('displayName')} maxLength={30} placeholder="Display name" className={`${input} rtl-aware h-12`} />
           <div>
             <textarea value={form.bio} onChange={set('bio')} maxLength={200} rows={3} placeholder="About you" className={`${input} rtl-aware resize-y py-3`} />
